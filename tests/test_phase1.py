@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from preflight import splitting
 from preflight.checks.base import Finding, Fix, Skipped
 from preflight.context import build_context
 from preflight.errors import DatasetRejected
@@ -42,10 +43,10 @@ def rejected(reason: str):
 def test_finding_serialises_and_requires_provenance():
     args = dict(
         id="k::c", check="k", severity_hint="high", column="c", title="t", statistic={}, evidence={},
-        proposed_fix=Fix("drop_column", {"column": "c"}),
+        proposed_fix=Fix("drop_column", "column", {"column": "c"}),
     )
     d = Finding(**args, provenance={"function": "f"}).to_dict()
-    assert d["proposed_fix"] == {"kind": "drop_column", "args": {"column": "c"}}
+    assert d["proposed_fix"] == {"kind": "drop_column", "scope": "column", "args": {"column": "c"}}
     assert d["measurement"] is None
     with pytest.raises(ValueError):
         Finding(**args, provenance={})
@@ -190,9 +191,12 @@ def test_multiclass_becomes_binary_when_rare_classes_go():
 def test_preprocess_keeps_nulls_and_handles_awkward_columns():
     X = pd.DataFrame({'bad{"name"}': [1.0, None], "mixed": [1, "a"], "s": ["u", None], "flag": [True, False]})
     out = preprocess(X)
-    assert list(out.columns) == ["f0", "f1", "f2", "f3"]
-    assert out["f0"].isna().tolist() == [False, True] and out["f2"].isna().tolist() == [False, True]
-    assert all(str(out[c].dtype) == "category" for c in ["f1", "f2", "f3"])
+    assert list(out.columns) == list(X.columns)
+    assert out.iloc[:, 0].isna().tolist() == [False, True] and out["s"].isna().tolist() == [False, True]
+    assert all(str(out[c].dtype) == "category" for c in ["mixed", "s", "flag"])
+    # LightGBM itself rejects the first name, so training must still work.
+    awkward = frame().rename(columns={"a": 'bad{"name"}'})
+    assert run(context(awkward.assign(y=np.arange(300) % 2))).score is not None
 
 
 def test_signal_scores_high_and_noise_scores_near_chance():
@@ -225,8 +229,9 @@ def test_metric_is_undefined_not_invented_when_a_fold_lacks_a_class():
     assert any("absent from some held-out folds" in n for n in ctx.notes)
 
 
-def test_single_split_mode_runs():
-    df = frame(KFOLD_MAX_ROWS + 4)
+def test_single_split_mode_runs(monkeypatch):
+    monkeypatch.setattr(splitting, "KFOLD_MAX_ROWS", 5000)
+    df = frame(5004)
     result = run(context(df.assign(y=(df["a"] > 0).astype(int))))
     assert result.mode == "single_split" and len(result.folds) == 1 and result.score > 0.99
 

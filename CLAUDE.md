@@ -16,11 +16,11 @@ One laptop, 24 hours. Build only:
 
 - **Input:** CSV only. No Parquet, no Excel.
 - **Tasks:** binary classification, multiclass, regression.
-- **Checks (five):** single-feature leakage (6.1), duplicate rows (6.4),
+- **Checks (five):** dominant feature (6.1), duplicate rows (6.4),
   train/test contamination (6.3), class imbalance (6.6), identifier and
   constant columns (6.7, 6.8).
-- **Impact engine:** paired 5-fold with the noise floor (7.4), single-split
-  fallback above 50,000 rows.
+- **Impact engine:** paired 5-fold with the two ranking gates (7.4), single-split
+  fallback above 250,000 rows.
 - **UI:** Streamlit, upload → report, JSON download, fault-injection button.
 - **Tests:** fault injectors and the acceptance suite (13.1, 13.2).
 

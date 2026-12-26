@@ -10,7 +10,7 @@
 
 ## 1. One-paragraph definition
 
-PreFlight ingests a tabular dataset, detects data defects that silently damage trained models — target leakage, train/test contamination, duplicate rows, class imbalance, identifier columns, constant features, pathological missingness, and train/test distribution shift — and then **measures what each defect actually costs** by retraining a baseline model with that single defect repaired. The output is a fix list ranked by measured accuracy change, not by severity labels. Nothing in the report is asserted; everything is computed on the user's own uploaded data.
+PreFlight ingests a tabular dataset, detects data defects that silently damage trained models — dominant features that may not be available before prediction time, train/test contamination, duplicate rows, class imbalance, identifier columns, constant features, pathological missingness, and train/test distribution shift — and then **measures what each defect actually costs** by retraining a baseline model with that single defect repaired. The output is a fix list ranked by measured accuracy change, not by severity labels. Nothing in the report is asserted; everything is computed on the user's own uploaded data.
 
 ---
 
@@ -57,14 +57,14 @@ Detectors use numeric thresholds to decide which columns are worth testing, for 
 - Distributed or out-of-core processing.
 - Model selection, hyperparameter tuning, feature engineering suggestions beyond the fixes a detector proposes.
 - Continuous monitoring of a deployed pipeline. PreFlight runs before training, not after deployment.
-- Multi-table joins and relational leakage across tables.
+- Multi-table joins, and dominant features that only appear once tables are joined.
 
 ### 3.3 Anti-goals
 
 - A report so long that the real problem is buried. Default view: five findings.
 - Findings nobody would act on, such as every column with mild target correlation.
 - An impact number the team cannot reproduce because the split moved between runs.
-- Claiming to detect semantic leakage that statistics cannot see, and being unable to explain how under questioning.
+- Claiming to know whether a dominant feature is available before prediction time. Statistics cannot see that, so the report asks.
 
 ---
 
@@ -108,7 +108,7 @@ Stages run in this fixed order. Each stage writes to a shared `AuditContext`.
 4. **Detect** — run every registered check against the context. Each returns zero or more `Finding` objects, or a `skipped` record.
 5. **Baseline** — train the reference model on the unmodified training set, score on the untouched test set. This score is the reference for every delta.
 6. **Impact** — for each candidate finding, apply its fix to a copy of the data, retrain with the identical seed and split, score, and record the delta.
-7. **Rank** — order findings by absolute delta, descending, after discarding every finding whose delta is not distinguishable from resampling noise (§7.4).
+7. **Rank** — order findings by absolute delta, descending, keeping only findings that pass both the statistical and the practical gate (§7.4). The rest are shown in their own sections.
 8. **Report** — render the ranked list, the evidence, the provenance, and the receipt.
 
 ---
@@ -117,15 +117,15 @@ Stages run in this fixed order. Each stage writes to a shared `AuditContext`.
 
 Each check implements a common interface (§11.2). For each: what it computes, what makes a candidate, what evidence it emits, and the fix the impact engine will apply.
 
-### 6.1 Target leakage — single-feature predictive power
+### 6.1 Dominant feature — single-feature predictive power
 
 - **Computes:** for every non-target column, fit a depth-3 decision tree on that column alone using the training split, then score on the test split. Metric: ROC-AUC for binary, macro one-vs-rest AUC for multiclass, R² for regression. Categorical columns are ordinal-encoded for this probe only.
 - **Candidate when:** AUC ≥ 0.95, or R² ≥ 0.90.
-- **Evidence:** the single-feature score, the full ranked table of all columns' single-feature scores so the user sees the distribution, and the column's top split threshold.
+- **Evidence:** the single-feature score; the full baseline's score on the same held-out rows and the ratio between the two; the gap to the second-highest column; the full ranked table of all columns' single-feature scores so the user sees the distribution; and the column's top split. Candidates are ordered by the ratio.
 - **Fix:** drop the column.
-- **Expected direction:** removing a leaking feature usually *lowers* the measured score. The report must state that this is the illusion being removed, not performance being lost. This phrasing is required; without it the ranking reads backwards.
+- **Wording:** a dominant feature is either a strong legitimate predictor or a value only known after the outcome, and statistics cannot tell which. The title and reading state what was measured and ask whether the value is available before prediction time. They never assert a cause. Removing a dominant feature usually *lowers* the score; the report says the model was relying on the column, which is valid only if its value is available before prediction time.
 
-### 6.2 Target leakage — near-deterministic mapping
+### 6.2 Dominant feature — near-deterministic mapping
 
 - **Computes:** for every categorical or low-cardinality column, group by the column and measure the target's purity within each group (weighted mean of the majority-class share, or weighted variance ratio for regression).
 - **Candidate when:** weighted purity ≥ 0.98 and the column has fewer groups than 20% of the row count.
@@ -137,7 +137,7 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 - **Computes:** hash every row of the feature matrix (stable string representation, column order fixed). Intersect training hashes with test hashes.
 - **Candidate when:** any test row's hash appears in training.
 - **Evidence:** count and percentage of test rows that are duplicated from training, plus three example row indices.
-- **Fix:** deduplicate the whole dataset before splitting, then resplit with the same seed. This is the one fix that regenerates the split; the report flags it as such, and its delta is reported against a baseline retrained on the deduplicated split.
+- **Fix:** in each fold, remove from the training part every row whose features exactly match a held-out row. The split stays locked and no held-out row is touched, so the delta is paired with the same reference as every other fix.
 
 ### 6.4 Duplicate rows
 
@@ -179,7 +179,7 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 ### 6.9 Missingness pathology
 
 - **Computes:** per-column null rate; and, for every column with nulls, the AUC of the null-indicator alone against the target.
-- **Candidate when:** null rate > 0.40, or the null-indicator's AUC ≥ 0.70 — the second means the pattern of missingness itself encodes the answer, which is a leakage-class problem.
+- **Candidate when:** null rate > 0.40, or the null-indicator's AUC ≥ 0.70 — the second means the pattern of missingness itself encodes the answer, which is a dominant-feature problem.
 - **Evidence:** null rate, null-indicator AUC, and the target's distribution split by null versus present.
 - **Fix:** for high null rate, drop the column. For an informative null indicator, the suggested fix is to add an explicit indicator column and impute, and the impact engine measures that variant.
 
@@ -206,7 +206,7 @@ The part that distinguishes PreFlight from a checklist. It must be rigorous enou
 
 ### 7.1 Procedure
 
-1. **Lock the split.** Computed once in stage 3, stored as index arrays, reused everywhere. Never recomputed except for the contamination fix (§6.3), which is explicitly flagged.
+1. **Lock the split.** Computed once in stage 3, stored as index arrays, reused everywhere. Never recomputed, for any fix.
 2. **Reference baseline.** `LightGBMClassifier` or `LightGBMRegressor`, default parameters, `random_state=42`, `n_estimators=200`, `verbosity=-1`. Trained on the training split exactly as uploaded, scored on the test split.
 3. **Preprocessing, identical in every run.** Categorical columns cast to pandas `category` dtype and passed to LightGBM natively. Numeric nulls left to LightGBM. No imputation unless the fix under test is an imputation fix. The preprocessing function is one function, called identically for baseline and every variant — this is what makes the deltas attributable to the fix alone.
 4. **One fix at a time.** For each candidate, copy the data, apply that fix only, retrain, score. Fixes are never stacked during measurement.
@@ -226,12 +226,12 @@ Ranking uses the primary metric. The others are shown so a judge can see that a 
 ### 7.3 Budget and degradation
 
 - Hard cap: 12 measured candidates per audit, plus the reference and one combined run. Under 5-fold resampling (§7.4) that is 70 model fits; under the single-split fallback it is 14.
-- Candidate ordering for the budget: leakage checks, contamination, duplicates, imbalance, missingness, identifiers, constants. Anything past 12 is reported as detected but unmeasured, explicitly labelled "not measured — budget exhausted". Never silently dropped.
+- Candidate ordering for the budget: dominant-feature checks, contamination, duplicates, imbalance, missingness, identifiers, constants. Anything past 12 is reported as detected but unmeasured, explicitly labelled "not measured — budget exhausted". Never silently dropped.
 - Rows > 200,000: fit on a stratified sample of 200,000 and record the sampling in the receipt and beside every delta.
-- Columns > 500: the single-feature leakage probe runs on all columns but the budget still caps retrains.
+- Columns > 500: the dominant-feature probe runs on all columns but the budget still caps retrains.
 - Per-fit timeout of 30 seconds. On timeout, the finding is marked "measurement timed out" with the elapsed time. It is never given an invented number.
 
-### 7.4 Adaptive resampling and the noise floor
+### 7.4 Adaptive resampling and the two gates
 
 A single train/test split produces a real number that is nonetheless unreliable. On a few thousand rows, two seeds can disagree by 0.03 AUC. A delta smaller than that disagreement is split luck, not a finding. This section is what makes a reported number defensible rather than merely computed.
 
@@ -239,8 +239,8 @@ A single train/test split produces a real number that is nonetheless unreliable.
 
 | Rows after cleaning | Mode | Folds | Reported |
 |---|---|---|---|
-| Under 50,000 | Repeated stratified K-fold | 5 | mean delta, plus the spread across folds |
-| 50,000 and above | Single locked split | 1 | delta alone, marked "single split, no spread" |
+| Up to 250,000 | Repeated stratified K-fold | 5 | mean delta, plus the spread across folds |
+| Above 250,000 | Single locked split | 1 | delta alone, marked "single split, no spread" |
 
 The mode and the measured row count both go in the receipt. There is no manual override, so no report can be made to look more certain than its data allows.
 
@@ -252,11 +252,36 @@ The mode and the measured row count both go in the receipt. There is no manual o
 
 **Paired folds, not independent runs.** Comparing a variant's mean against a separately computed reference mean adds both runs' variance and wastes the resampling. Pairing within each fold cancels fold-to-fold difficulty and gives a far tighter estimate from the same five fits. This is the single most important implementation detail in the section.
 
-**The noise floor.** A finding is labelled `noise` and excluded from the ranked list when `abs(delta) < delta_sd`. This is a deliberately conservative rule of thumb, not a significance test: five folds is too few for an honest confidence interval, and dressing one up would be exactly the dishonesty the rest of this document exists to prevent. Wherever the rule fires, the report states it in plain words: *the measured change is smaller than the variation between folds, so we cannot call it real.*
+**The two gates.** A finding is ranked only if it passes both.
 
-Noise-labelled findings are still displayed, in a separate "detected, not distinguishable from noise" section, with their numbers intact. They are never deleted — a user may still want to drop a constant column for cleanliness.
+1. **Statistical:** a two-sided paired t-test on the per-fold differences gives p < 0.05. A finding that fails is labelled `noise`, and the report says: *the change is not consistent enough across folds to tell apart from noise, so we cannot call it real.* A delta of exactly zero in every fold is also `noise`.
+2. **Practical:** `abs(delta) >= 0.005` on the primary metric. A finding that passes the first gate but fails this one is labelled `negligible`, and the report says the change is consistent but too small to matter in practice.
 
-**Cost.** Five folds multiply model fits by five. On 10,000 rows and 20 columns a full audit stays inside 90 seconds. The 50,000-row cutoff follows from that budget and is not sacred: re-measure it on the team's own laptop at hour 14 and move it to whatever the hardware actually supports, then record the measured cutoff here.
+Under the single-split fallback there are no fold differences to test, so only the practical gate applies, and the report says there is no spread.
+
+**Limits of the test, stated plainly.** Five folds give four degrees of freedom, and the folds' training sets overlap, so the differences are not independent and the p-value is somewhat optimistic. It is not corrected for the number of findings. It is a filter for ranking, not proof, which is why the practical gate stands beside it.
+
+Noise and negligible findings are each displayed in their own section, with their numbers intact. They are never deleted — a user may still want to drop a constant column for cleanliness.
+
+**Fix scope.** Every fix declares a scope, and the measurement loop enforces it. No fix ever touches held-out rows.
+
+- `row_removal` (dedupe, contamination) applies to the training part of each fold only. For contamination, training rows whose features match a held-out row are removed (§6.3), and the split stays locked.
+- `column` (drop) applies to the training and held-out parts alike.
+- `model_param` (class_weight) changes only the model constructor.
+
+**Reference fits.** The reference is trained once per fold and its scores are cached. Every candidate reuses them. The engine asserts that the reference was fit exactly `n_folds` times per audit.
+
+**Determinism and parallelism.** LightGBM runs with `deterministic=True`, `force_row_wise=True`, `num_threads=1`, `random_state=42`. Folds run in parallel through joblib with `n_jobs=-1`. A test runs the same audit twice and asserts identical `fold_deltas`.
+
+**Cost.** Five folds multiply model fits by five. The cutoff is the largest round row count whose full audit stays under 75 seconds in 5-fold mode. Measured on 26 December 2026 on one of the team's laptops (16 logical CPUs):
+
+| Rows | Full audit, 5-fold |
+|---|---|
+| 100,000 | 32.0 s |
+| 200,000 | 58.0 s |
+| 250,000 | 73.2 s and 72.0 s (two runs) |
+
+Each run was a synthetic binary dataset with 50 feature columns that triggered all six registered checks, so 35 model fits. Time grows with the number of columns and findings as well as rows, so a wider dataset or one with more findings can take longer. Re-measure on different hardware.
 
 ### 7.5 Stated limitation, included in the pitch
 
@@ -270,18 +295,21 @@ Every finding is this object. The UI renders only this; it never reaches into th
 
 ```json
 {
-  "id": "leakage_single_feature::payment_received_date",
-  "check": "leakage_single_feature",
+  "id": "dominant_feature::payment_received_date",
+  "check": "dominant_feature",
   "severity_hint": "high",
   "column": "payment_received_date",
-  "title": "Column alone predicts the target almost perfectly",
+  "title": "Column alone scores AUC 0.991. Is it available before prediction time?",
   "statistic": {"name": "single_feature_auc", "value": 0.991},
   "evidence": {
     "single_feature_auc": 0.991,
-    "all_column_auc_rank": 1,
-    "median_column_auc": 0.564
+    "baseline_auc": 0.984,
+    "auc_ratio_to_baseline": 1.007,
+    "gap_to_second_highest": 0.182,
+    "rank": 1,
+    "median_column_score": 0.564
   },
-  "proposed_fix": {"kind": "drop_column", "args": {"column": "payment_received_date"}},
+  "proposed_fix": {"kind": "drop_column", "scope": "column", "args": {"column": "payment_received_date"}},
   "measurement": {
     "status": "measured",
     "mode": "kfold_5",
@@ -291,20 +319,22 @@ Every finding is this object. The UI renders only this; it never reaches into th
     "delta_sd": 0.014,
     "delta_range": [-0.238, -0.202],
     "fold_deltas": [-0.238, -0.219, -0.214, -0.202, -0.232],
-    "above_noise_floor": true,
+    "p_value": 4.2e-06,
+    "passes_statistical_gate": true,
+    "passes_practical_gate": true,
     "metric": "roc_auc",
-    "reading": "Removing this column drops AUC by 0.221, give or take 0.014 across five folds. That gap was the leak, not real skill.",
+    "reading": "With only this fix applied, ROC-AUC falls by 0.2210, give or take 0.0143 across 5 folds (paired t-test p = 4.2e-06). The model was relying on this column; that is only valid if its value is available before prediction time.",
     "seconds": 11.8
   },
   "provenance": {
-    "function": "checks.leakage.single_feature_probe",
+    "function": "checks.dominant_feature.single_feature_probe",
     "inputs": {"rows_train": 7500, "rows_test": 2500, "seed": 42},
     "library_versions": {"lightgbm": "4.5.0", "scikit-learn": "1.5.2"}
   }
 }
 ```
 
-`measurement.status` is one of `measured`, `noise`, `not_measured_budget`, `timed_out`, `skipped`. There is no sixth value and no default-filled number. `mode` is `kfold_5` or `single_split`; under `single_split` the fields `delta_sd`, `delta_range`, `fold_deltas` and `above_noise_floor` are absent rather than null, because no spread was measured.
+`measurement.status` is one of `measured`, `negligible`, `noise`, `not_measured_budget`, `timed_out`, `skipped`. Only `measured` findings are ranked; `noise` failed the statistical gate, and `negligible` failed only the practical one (§7.4). There is no seventh value and no default-filled number. `mode` is `kfold_5` or `single_split`; under `single_split` the fields `delta_sd`, `delta_range`, `fold_deltas`, `p_value` and `passes_statistical_gate` are absent rather than null, because no spread was measured.
 
 ---
 
@@ -363,7 +393,7 @@ preflight/
   checks/
     __init__.py
     base.py           Check ABC, Finding and Fix dataclasses
-    leakage.py        6.1, 6.2
+    dominant_feature.py  6.1, 6.2
     contamination.py  6.3
     duplicates.py     6.4, 6.5
     imbalance.py      6.6
@@ -458,8 +488,8 @@ Pin versions in `requirements.txt` on hour 1 and do not upgrade anything during 
 ### 13.2 Acceptance criteria
 
 - **Detection rate:** over 50 injected faults across at least 5 base datasets, the injected fault appears in the top three findings at least 80% of the time. Measure it and report the number in the pitch, whatever it is.
-- **False positive rate:** on clean datasets, fewer than 2 findings survive the noise floor.
-- **Noise floor works:** on a clean dataset, inject nothing and assert that every finding is labelled `noise` or absent. A clean dataset that produces a confident top-five list is a bug, not a feature.
+- **False positive rate:** on clean datasets, fewer than 2 findings pass both gates.
+- **The gates work:** on a clean dataset, inject nothing and assert that every finding is labelled `noise` or `negligible`, or is absent. A clean dataset that produces a confident top-five list is a bug, not a feature.
 - **Determinism:** two consecutive runs produce byte-identical finding JSON, receipt timings excluded.
 - **Unseen data:** `test_unseen_datasets.py` reads every CSV in a directory supplied at test time and asserts the pipeline completes without exception and emits a valid receipt.
 - **No hardcoding:** `test_no_hardcoding.py` greps the library tree for dataset names, for literal result values in UI modules, and asserts the demo datasets directory is never imported by anything under `preflight/`.
@@ -470,7 +500,7 @@ Pin versions in `requirements.txt` on hour 1 and do not upgrade anything during 
 |---|---|
 | 10k rows, 20 columns, 5-fold | under 90 seconds |
 | 40k rows, 30 columns, 5-fold | under 150 seconds |
-| 100k rows, 50 columns, single split | under 90 seconds |
+| 100k rows, 50 columns, 5-fold | under 90 seconds |
 | 500k rows, 100 columns, single split, sampled | under 150 seconds, sampling disclosed |
 
 If the budget is missed, reduce `n_estimators` before reducing the retrain count. Fewer measurements is a worse product than a slightly noisier measurement.
@@ -496,7 +526,7 @@ Three people. Hours are from the event start.
 | Hours | Person 1 — checks | Person 2 — engine | Person 3 — interface and demo |
 |---|---|---|---|
 | 0–1 | Agree the `Finding` and `Fix` schemas with Person 2, in writing, before anything else | Same meeting, then scaffold the repo, pin requirements | Same meeting, then Streamlit skeleton with fake findings from the schema |
-| 1–4 | `leakage.py`, `duplicates.py` | `context.py`, `io_load.py`, `splitting.py`, `modeling.py` | Upload screen, target selection, task inference UI |
+| 1–4 | `dominant_feature.py`, `duplicates.py` | `context.py`, `io_load.py`, `splitting.py`, `modeling.py` | Upload screen, target selection, task inference UI |
 | 4–8 | `contamination.py`, `columns.py`, `imbalance.py` | `impact.py` measurement loop, budget, timeouts | Finding card, evidence expander, receipt footer |
 | 8–10 | `missingness.py`, `target.py` | Combined run, `ranking.py` | Stage log with live timings |
 | 10–12 | `injectors.py` | Integration: first full end-to-end run | Fault-injection control wired to the injectors |
@@ -518,7 +548,7 @@ Three people. Hours are from the event start.
 3. **Why existing tools are not enough.** Deepchecks, Great Expectations, ydata-profiling and Cleanlab detect and describe. None of them tells you, on your dataset, which issue is costing you how much. Name them. A judge who knows the field will respect the acknowledgment far more than a claim of novelty.
 4. **The mechanism, in one sentence.** We fix one thing, retrain, and measure the difference.
 5. **The live proof.** Fault injection on the judge's data.
-6. **The statistics, volunteered.** Under 50,000 rows every delta is a paired 5-fold mean with its spread, and anything smaller than that spread is labelled not distinguishable from noise and kept out of the ranking. Then the remaining limitation: one model family, so direction and magnitude rather than a guarantee. Volunteering both closes the obvious attack.
+6. **The statistics, volunteered.** Up to 250,000 rows every delta is a paired 5-fold mean with its spread, and a finding is ranked only if a paired t-test gives p < 0.05 and the change is at least 0.005. Everything else is shown separately as noise or negligible. Then the remaining limitation: one model family, so direction and magnitude rather than a guarantee. Volunteering both closes the obvious attack.
 7. **Where it goes.** Repeated splits with confidence intervals, CI integration that fails a pull request when a dataset regresses, support for more than one table.
 
 ---
@@ -552,8 +582,8 @@ PreFlight's claim is narrow and specific: ranking data defects by measured accur
 
 ## 19. Future work, if this continues past the hackathon
 
-- Bootstrap confidence intervals in place of the fold spread, and fold-based resampling above 50,000 rows using subsampled folds.
+- Bootstrap confidence intervals in place of the fold spread, and fold-based resampling above 250,000 rows using subsampled folds.
 - A CI mode: `preflight check data.csv --target y --fail-under` that exits non-zero when a dataset regresses, so this runs on every pull request.
-- Multi-table leakage across joins.
+- Dominant features across joined tables.
 - Model-family sensitivity: run the impact loop with two model families and report where they disagree, which is itself a useful signal.
 - A public benchmark of injected faults, published with the detection rates, so the claim is checkable by anyone.

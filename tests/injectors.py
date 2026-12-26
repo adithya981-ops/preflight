@@ -1,0 +1,86 @@
+"""Synthetic faults with randomised parameters and known ground truth (SPEC 13.1).
+
+Each injector takes a clean frame whose target column is `y`, and returns a
+corrupted copy plus a dict saying exactly what it did.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+Injected = tuple[pd.DataFrame, dict[str, Any]]
+
+
+def _insert(df: pd.DataFrame, values: Any, rng: np.random.Generator) -> tuple[pd.DataFrame, str]:
+    out = df.copy()
+    name = f"x{rng.integers(1000, 10_000)}"
+    out.insert(int(rng.integers(0, df.shape[1])), name, values)
+    return out, name
+
+
+def inject_leak(df: pd.DataFrame, rng: np.random.Generator, categorical: bool = False) -> Injected:
+    """Add a column built from the target plus noise."""
+    y = df["y"]
+    if y.dtype.kind == "f":
+        noise = float(rng.uniform(0.0, 0.1))
+        values = y + rng.normal(0, noise * y.std(), len(y))
+    else:
+        noise = float(rng.uniform(0.0, 0.02))
+        flip = rng.random(len(y)) < noise
+        codes = np.where(flip, rng.permutation(y.to_numpy()), y.to_numpy())
+        values = np.array([f"k{c}" for c in codes]) if categorical else codes + rng.uniform(0, 0.4, len(y))
+    out, name = _insert(df, values, rng)
+    return out, {"column": name, "noise": noise}
+
+
+def inject_duplicates(df: pd.DataFrame, rng: np.random.Generator) -> Injected:
+    """Append copies of randomly chosen rows, then shuffle."""
+    count = int(rng.integers(1, len(df) // 3))
+    picked = rng.integers(0, len(df), count)
+    out = pd.concat([df, df.iloc[picked]]).sample(frac=1, random_state=int(rng.integers(1 << 31)))
+    return out.reset_index(drop=True), {"count": count, "largest_group": int(np.bincount(picked).max()) + 1}
+
+
+def inject_contamination(df: pd.DataFrame, rng: np.random.Generator, train: np.ndarray, test: np.ndarray) -> Injected:
+    """Overwrite training rows' features with those of held-out rows.
+
+    The target and row count are unchanged, so the split stays the same and
+    the contaminated held-out rows are known exactly.
+    """
+    count = int(rng.integers(1, len(test) // 2))
+    source = rng.choice(test, count, replace=False)
+    destination = rng.choice(train, count, replace=False)
+    features = [c for c in df.columns if c != "y"]
+    out = df.copy()
+    out.loc[destination, features] = df.loc[source, features].to_numpy()
+    return out, {"test_rows": sorted(int(i) for i in source)}
+
+
+def inject_imbalance(df: pd.DataFrame, rng: np.random.Generator) -> Injected:
+    """Downsample class 1 to a random small fraction of class 0."""
+    majority, minority = df[df["y"] == 0], df[df["y"] == 1]
+    keep = int(len(majority) * rng.uniform(0.03, 0.15))
+    out = pd.concat([majority, minority.head(keep)]).sample(frac=1, random_state=int(rng.integers(1 << 31)))
+    return out.reset_index(drop=True), {"ratio": keep / len(majority), "minority": keep, "majority": len(majority)}
+
+
+def inject_id_column(df: pd.DataFrame, rng: np.random.Generator, kind: str) -> Injected:
+    """Add a unique column: `sequential` integers, or `uuid`-like strings."""
+    if kind == "sequential":
+        values: Any = np.arange(len(df)) + int(rng.integers(0, 100_000))
+    else:
+        values = [rng.bytes(16).hex() for _ in range(len(df))]
+    out, name = _insert(df, values, rng)
+    return out, {"column": name}
+
+
+def inject_constant(df: pd.DataFrame, rng: np.random.Generator, exceptions: int = 0) -> Injected:
+    """Add a column holding one random value, except on `exceptions` rows."""
+    value = int(rng.integers(0, 1000))
+    values = np.full(len(df), value)
+    values[rng.choice(len(df), exceptions, replace=False)] = value + 1
+    out, name = _insert(df, values, rng)
+    return out, {"column": name, "value": value, "share": 1 - exceptions / len(df)}

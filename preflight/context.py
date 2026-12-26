@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import pandas as pd
 
 from preflight.errors import DatasetRejected
 from preflight.io_load import LoadedCsv
+from preflight.modeling import Evaluation, evaluate
 from preflight.profile import ColumnProfile, Task, TaskInference, infer_task, profile_frame
 from preflight.splitting import N_FOLDS, Split, make_split
 
@@ -38,6 +40,9 @@ class AuditContext:
     encoding: str
     delimiter: str
     notes: list[str] = field(default_factory=list)
+    # Completed model fits, counted for the receipt and the once-only assertion.
+    reference_fits: int = 0
+    variant_fits: int = 0
 
     @property
     def X(self) -> pd.DataFrame:
@@ -46,6 +51,16 @@ class AuditContext:
     @property
     def y(self) -> pd.Series:
         return self.df[self.target]
+
+    @cached_property
+    def reference(self) -> Evaluation:
+        """The baseline on the unmodified data, trained once per fold.
+
+        Everything that needs the reference reads this one evaluation.
+        """
+        result = evaluate(self.X, self.y, self.task, self.split)
+        self.reference_fits += len(result.folds)
+        return result
 
 
 def build_context(loaded: LoadedCsv, target: str, task: Task | None = None) -> AuditContext:

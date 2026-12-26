@@ -20,8 +20,8 @@ from preflight.profile import Task
 SEED = 42
 N_FOLDS = 5
 TEST_SIZE = 0.25
-# CLAUDE.md: the single split applies above this row count.
-KFOLD_MAX_ROWS = 50_000
+# The single split applies above this row count. Measured: SPEC 7.4 has the timings.
+KFOLD_MAX_ROWS = 250_000
 
 
 @dataclass(frozen=True)
