@@ -45,6 +45,30 @@ def test_errors_count_as_misses(monkeypatch):
     assert overall["overall"]["errors"] == 1 and overall["clean"]["mean_false_findings"] == 0.5
 
 
+def test_oracle_needs_no_detection_and_sets_cost_by_size_alone(monkeypatch):
+    df = acc.BASES["synthetic_mixed"][1]()
+    leaky, _, _, fix = acc.FAULTS["leak"](df, np.random.default_rng(0))
+    monkeypatch.setattr("preflight.registry.all_checks", lambda: 1 / 0)
+    big = acc.oracle(acc._csv(leaky), fix)
+    assert big["costly"] is True and big["delta"] == pytest.approx(np.mean(big["fold_deltas"])) and big["delta"] < 0
+    flat, _, _, fix = acc.FAULTS["constant"](df, np.random.default_rng(0))
+    small = acc.oracle(acc._csv(flat), fix)
+    assert small["costly"] is False and abs(small["delta"]) < acc.ORACLE_MIN_DELTA
+
+
+def test_rates_by_oracle_cost():
+    def trial(costly, status, false=0):
+        first = status == "ranked"
+        return {"injector": "leak", "task": "binary", "status": status, "ranked_first": first, "in_top_three": first,
+                "false_findings": false, "oracle": {"costly": costly}}
+
+    trials = [trial(True, "ranked"), trial(True, "noise"), trial(False, "noise"), trial(False, "negligible", 1), trial(None, "noise")]
+    r = acc.summarise([{"false_findings": 0}], trials)["oracle"]["overall"]
+    assert (r["costly"], r["costly_ranked_rate"], r["costly_top1_rate"]) == (2, 0.5, 0.5)
+    assert (r["harmless"], r["harmless_fault_silent_rate"], r["harmless_report_silent_rate"]) == (2, 1.0, 0.5)
+    assert r["cost_unknown"] == 1
+
+
 def test_plan_covers_every_injector_dataset_and_task():
     clean, trials = acc.make_jobs(1, 1)
     assert len(trials) >= 50 and len(clean) == len(acc.BASES) >= 5

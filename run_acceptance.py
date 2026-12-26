@@ -11,6 +11,15 @@ Scoring is strict. A fault counts as ranked only if the finding for exactly
 that fault (its check, and its column if it has one) is in the ranked list. A
 trial that errors is a miss. Every other ranked finding counts as false, even
 one that is a side effect of the injected fault.
+
+Before each audit an oracle applies the injected fault's known fix directly and
+records the paired 5-fold delta. The fault is "costly" if the size of that
+delta is at least ORACLE_MIN_DELTA, otherwise "harmless". The oracle works from
+the injector's ground truth, so it does not depend on detection or on the gates.
+
+The oracle and the engine measure the same delta, so a harmless fault cannot
+pass the practical gate: "fault silent" is true by construction. "Report
+silent", meaning nothing at all was ranked, is the informative rate.
 """
 
 from __future__ import annotations
@@ -25,6 +34,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -37,13 +47,15 @@ from sklearn import datasets as sk
 
 import injectors as inj
 from preflight.audit import run_audit
-from preflight.checks.base import library_versions
+from preflight.checks.base import Fix, library_versions
 from preflight.context import build_context
-from preflight.impact import MAX_P_VALUE, MIN_ABS_DELTA
+from preflight.impact import MAX_P_VALUE, MIN_ABS_DELTA, apply_within_scope
 from preflight.io_load import load_csv_bytes
+from preflight.modeling import evaluate
 from preflight.ranking import Ranking
 from preflight.splitting import KFOLD_MAX_ROWS
 
+ORACLE_MIN_DELTA = 0.005  # set here, independently of the engine's own gate
 BASE_SEED = 0  # base datasets are fixed; only the faults are random
 
 
@@ -100,40 +112,47 @@ BASES: dict[str, tuple[str, Callable[[], pd.DataFrame]]] = {
 }
 
 
-# Each fault returns the corrupted data, its true parameters, and the id of the
-# finding that identifies it.
-Fault = tuple[pd.DataFrame, dict[str, Any], str]
+# Each fault returns the corrupted data, its true parameters, the id of the
+# finding that identifies it, and the fix known to repair it.
+Fault = tuple[pd.DataFrame, dict[str, Any], str, Fix]
+
+
+def _drop(column: str) -> Fix:
+    return Fix("drop_column", "column", {"column": column})
 
 
 def _leak(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
     categorical = df["y"].dtype.kind != "f" and bool(rng.integers(2))
     out, truth = inj.inject_leak(df, rng, categorical)
-    return out, {**truth, "categorical": categorical}, f"dominant_feature::{truth['column']}"
+    return out, {**truth, "categorical": categorical}, f"dominant_feature::{truth['column']}", _drop(truth["column"])
 
 
 def _duplicates(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
-    return *inj.inject_duplicates(df, rng), "duplicate_rows"
+    fix = Fix("dedupe", "row_removal", {"key": "all_columns", "keep": "first"})
+    return *inj.inject_duplicates(df, rng), "duplicate_rows", fix
 
 
 def _contamination(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
     folds = build_context(load_csv_bytes(_csv(df)), "y").split.folds
     out, truth = inj.inject_contamination(df, rng, folds)
-    return out, {"per_fold": truth["per_fold"], "test_rows": len(truth["test_rows"])}, "train_test_contamination"
+    fix = Fix("drop_contaminated_training_rows", "row_removal", {"key": "features"})
+    return out, {"per_fold": truth["per_fold"], "test_rows": len(truth["test_rows"])}, "train_test_contamination", fix
 
 
 def _imbalance(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
-    return *inj.inject_imbalance(df, rng), "class_imbalance"
+    fix = Fix("class_weight", "model_param", {"class_weight": "balanced"}, metric="macro_f1")
+    return *inj.inject_imbalance(df, rng), "class_imbalance", fix
 
 
 def _identifier(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
     kind = str(rng.choice(["sequential", "uuid"]))
     out, truth = inj.inject_id_column(df, rng, kind)
-    return out, {**truth, "kind": kind}, f"identifier_column::{truth['column']}"
+    return out, {**truth, "kind": kind}, f"identifier_column::{truth['column']}", _drop(truth["column"])
 
 
 def _constant(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
     out, truth = inj.inject_constant(df, rng, int(rng.integers(0, len(df) // 200 + 1)))
-    return out, truth, f"constant_column::{truth['column']}"
+    return out, truth, f"constant_column::{truth['column']}", _drop(truth["column"])
 
 
 FAULTS: dict[str, Callable[[pd.DataFrame, np.random.Generator], Fault]] = {
@@ -148,6 +167,19 @@ FAULTS: dict[str, Callable[[pd.DataFrame, np.random.Generator], Fault]] = {
 
 def _csv(df: pd.DataFrame) -> bytes:
     return df.to_csv(index=False).encode()
+
+
+def oracle(raw: bytes, fix: Fix) -> dict[str, Any]:
+    """Measure what the injected fault costs, using its known fix directly."""
+    ctx = build_context(load_csv_bytes(raw), "y")
+    reference = ctx.reference
+    metric = fix.metric or reference.metric
+    repaired = evaluate(ctx.X, ctx.y, ctx.task, ctx.split, partial(apply_within_scope, fix=fix))
+    deltas = [b - a for a, b in zip(reference.values(metric), repaired.values(metric)) if None not in (a, b)]
+    if not deltas:
+        return {"metric": metric, "delta": None, "fold_deltas": [], "costly": None}
+    delta = float(np.mean(deltas))
+    return {"metric": metric, "delta": delta, "fold_deltas": deltas, "costly": abs(delta) >= ORACLE_MIN_DELTA}
 
 
 def score(ranking: Ranking, injected: str) -> dict[str, Any]:
@@ -188,9 +220,11 @@ def run_trial(job: dict[str, Any]) -> dict[str, Any]:
             }
         else:
             rng = np.random.default_rng([job["master_seed"], job["trial"]])
-            corrupted, truth, injected = FAULTS[job["injector"]](df, rng)
+            corrupted, truth, injected, fix = FAULTS[job["injector"]](df, rng)
             record |= {"truth": truth, "injected_finding": injected}
-            record |= score(run_audit(_csv(corrupted), "y").ranking, injected)
+            raw = _csv(corrupted)
+            record["oracle"] = oracle(raw, fix)  # decided before the audit runs
+            record |= score(run_audit(raw, "y").ranking, injected)
     except Exception as exc:
         record |= {**missed, "error": f"{type(exc).__name__}: {exc}"}
     record["seconds"] = time.perf_counter() - start
@@ -229,11 +263,34 @@ def summarise(clean: list[dict[str, Any]], trials: list[dict[str, Any]]) -> dict
     def grouped(key: str) -> dict[str, Any]:
         return {k: rates([t for t in trials if t[key] == k]) for k in dict.fromkeys(t[key] for t in trials)}
 
+    def cost(row: dict[str, Any]) -> bool | None:
+        return row.get("oracle", {}).get("costly")
+
+    def share(rows: list[dict[str, Any]], hit: Callable[[dict[str, Any]], bool]) -> float | None:
+        return sum(hit(r) for r in rows) / len(rows) if rows else None
+
+    def by_cost(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        costly, harmless = [r for r in rows if cost(r) is True], [r for r in rows if cost(r) is False]
+        return {
+            "costly": len(costly),
+            "costly_ranked_rate": share(costly, lambda r: r["status"] == "ranked"),
+            "costly_top1_rate": share(costly, lambda r: r["ranked_first"]),
+            "costly_top3_rate": share(costly, lambda r: r["in_top_three"]),
+            "harmless": len(harmless),
+            "harmless_fault_silent_rate": share(harmless, lambda r: r["status"] not in ("ranked", "error")),
+            "harmless_report_silent_rate": share(harmless, lambda r: r["status"] not in ("ranked", "error") and r["false_findings"] == 0),
+            "cost_unknown": len(rows) - len(costly) - len(harmless),
+        }
+
     clean_false = [r["false_findings"] for r in clean if r["false_findings"] is not None]
     return {
         "overall": rates(trials),
         "by_injector": grouped("injector"),
         "by_task": grouped("task"),
+        "oracle": {
+            "overall": by_cost(trials),
+            "by_injector": {k: by_cost([t for t in trials if t["injector"] == k]) for k in dict.fromkeys(t["injector"] for t in trials)},
+        },
         "clean": {
             "datasets": len(clean),
             "errors": len(clean) - len(clean_false),
@@ -263,13 +320,24 @@ def markdown(report: dict[str, Any]) -> str:
          num(r["mean_false_findings"], ".2f"), ", ".join(f"{a} {b}" for a, b in r["statuses"].items())]
         for k, r in groups
     ])
+    def pct(v: float | None) -> str:
+        return num(v, ".1%")
+
+    lines += [f"## By oracle cost (costly: size of delta at least {report['settings']['oracle_min_delta']})", ""]
+    lines += table(
+        ["fault", "costly", "ranked", "top-1", "top-3", "harmless", "fault silent", "report silent", "unknown"],
+        [[k, r["costly"], pct(r["costly_ranked_rate"]), pct(r["costly_top1_rate"]), pct(r["costly_top3_rate"]), r["harmless"],
+          pct(r["harmless_fault_silent_rate"]), pct(r["harmless_report_silent_rate"]), r["cost_unknown"]]
+         for k, r in [("all", s["oracle"]["overall"]), *s["oracle"]["by_injector"].items()]],
+    )
     lines += ["## Clean datasets", ""] + table(
         ["dataset", "task", "false findings", "which"],
         [[c["base"], c["task"], num(c["false_findings"], "d"), c.get("error") or ", ".join(c["false_finding_ids"])] for c in report["clean"]],
     )
     lines += ["## Trials", ""] + table(
-        ["#", "dataset", "fault", "status", "rank", "top-1", "top-3", "false", "delta", "p"],
-        [[t["trial"], t["base"], t["injector"], t["status"], num(t["rank"], "d"), "yes" if t["ranked_first"] else "no",
+        ["#", "dataset", "fault", "oracle delta", "costly", "status", "rank", "top-1", "top-3", "false", "delta", "p"],
+        [[t["trial"], t["base"], t["injector"], num(t.get("oracle", {}).get("delta"), "+.4f"),
+          {True: "yes", False: "no", None: "-"}[t.get("oracle", {}).get("costly")], t["status"], num(t["rank"], "d"), "yes" if t["ranked_first"] else "no",
           "yes" if t["in_top_three"] else "no", num(t["false_findings"], "d"), num(t.get("delta"), "+.4f"),
           num(t.get("p_value"), ".2g")] for t in report["trials"]],
     )
@@ -292,6 +360,7 @@ def main() -> int:
     # do not depend on the thread count.
     os.environ.setdefault("LOKY_MAX_CPU_COUNT", "3")
     clean_jobs, trial_jobs = make_jobs(master_seed, args.repeats)
+    commit, changes = _git("rev-parse", "HEAD"), _git("status", "--short").splitlines()
     started = datetime.now(timezone.utc)
     clock = time.perf_counter()
     with ProcessPoolExecutor(args.workers) as pool:
@@ -302,12 +371,13 @@ def main() -> int:
         "master_seed": master_seed,
         "started_utc": started.isoformat(timespec="seconds"),
         "seconds": time.perf_counter() - clock,
-        "git_commit": _git("rev-parse", "HEAD"),
-        "uncommitted_changes": _git("status", "--short").splitlines(),
+        "git_commit": commit,
+        "uncommitted_changes": changes,
         "settings": {
             "repeats": args.repeats,
             "max_p_value": MAX_P_VALUE,
             "min_abs_delta": MIN_ABS_DELTA,
+            "oracle_min_delta": ORACLE_MIN_DELTA,
             "kfold_max_rows": KFOLD_MAX_ROWS,
         },
         "library_versions": library_versions(),
