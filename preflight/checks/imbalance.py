@@ -55,7 +55,8 @@ class ClassImbalance(Check):
                 title=title,
                 statistic={"name": "imbalance_ratio", "value": balance["imbalance_ratio"]},
                 evidence={**balance, "triggers": triggers},
-                proposed_fix=Fix("class_weight", "model_param", {"class_weight": "balanced"}),
+                # ROC-AUC ignores the decision threshold, which is what weighting moves.
+                proposed_fix=Fix("class_weight", "model_param", {"class_weight": "balanced"}, metric="macro_f1"),
                 provenance=make_provenance(
                     "checks.imbalance.class_balance",
                     ctx,

@@ -91,7 +91,7 @@ def compare(reference: Evaluation, variant: Evaluation, fix: Fix) -> dict[str, A
     practical one. A single split has no spread, so only the practical gate
     can apply there.
     """
-    metric = reference.metric
+    metric = fix.metric or reference.metric
     pairs = list(zip(reference.values(metric), variant.values(metric)))
     fold_deltas = [None if r is None or v is None else v - r for r, v in pairs]
     deltas = [d for d in fold_deltas if d is not None]
@@ -128,7 +128,7 @@ def compare(reference: Evaluation, variant: Evaluation, fix: Fix) -> dict[str, A
             "passes_statistical_gate": statistical,
         }
     out["passes_practical_gate"] = practical
-    out["also_reported"] = _other_metrics(reference, variant)
+    out["also_reported"] = _other_metrics(reference, variant, metric)
     out["reading"] = _reading(out, fix, len(deltas))
     out["seconds"] = variant.seconds
     return out
@@ -151,11 +151,11 @@ def _paired_mean(pairs: list[tuple[float | None, float | None]], side: int) -> f
     return float(np.mean([p[side] for p in pairs if None not in p]))
 
 
-def _other_metrics(reference: Evaluation, variant: Evaluation) -> dict[str, dict[str, float]]:
+def _other_metrics(reference: Evaluation, variant: Evaluation, judged_on: str) -> dict[str, dict[str, float]]:
     out = {}
     for name in reference.folds[0].metrics:
         pairs = list(zip(reference.values(name), variant.values(name)))
-        if name == reference.metric or not any(None not in p for p in pairs):
+        if name == judged_on or not any(None not in p for p in pairs):
             continue
         before, after = _paired_mean(pairs, 0), _paired_mean(pairs, 1)
         out[name] = {"reference_score": before, "variant_score": after, "delta": after - before}

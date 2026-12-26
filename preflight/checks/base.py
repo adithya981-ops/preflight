@@ -27,11 +27,14 @@ class Fix:
     """A repair the impact engine can apply, described as data.
 
     No scope allows a fix to add, drop, reorder or relabel held-out rows.
+    `metric` names the score this fix is judged on; None means the task's
+    primary metric.
     """
 
     kind: str
     scope: FixScope
     args: dict[str, Any]
+    metric: str | None = None
 
     def __post_init__(self) -> None:
         if self.scope not in get_args(FixScope):

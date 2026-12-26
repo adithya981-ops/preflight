@@ -139,11 +139,20 @@ def test_parallel_and_serial_scores_are_identical(monkeypatch):
     assert measure_fix(context(clean()), DROP)["fold_deltas"] == parallel
 
 
-def test_imbalance_fix_reports_macro_f1_and_accuracy():
+def test_imbalance_fix_is_judged_on_macro_f1():
     df, _ = inject_imbalance(clean(n=1200), np.random.default_rng(0))
     ctx = context(df)
     (finding,) = measure_findings(ctx, run_checks(ctx).findings)
-    assert set(finding.measurement["also_reported"]) == {"accuracy", "macro_f1"}
+    m = finding.measurement
+    assert m["metric"] == "macro_f1" and "macro-F1" in m["reading"]
+    assert m["reference_score"] == ctx.reference.mean("macro_f1")
+    assert set(m["also_reported"]) == {"accuracy", "roc_auc"}
+    assert measure_fix(ctx, DROP)["metric"] == "roc_auc"
+
+
+def test_unknown_metric_is_an_error_not_a_skip():
+    with pytest.raises(KeyError):
+        measure_fix(context(clean()), Fix("drop_column", "column", {"column": "a"}, metric="nope"))
 
 
 def test_single_split_reports_no_spread(monkeypatch):

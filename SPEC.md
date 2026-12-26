@@ -160,7 +160,7 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 - **Computes:** class frequencies; imbalance ratio = smallest class / largest class; the majority-class-only accuracy, which is the score a model gets by always predicting the majority.
 - **Candidate when:** imbalance ratio < 0.2, or the baseline model's accuracy is within 2 points of the majority-class-only accuracy — the second condition is measured, and it catches the real failure directly.
 - **Evidence:** the class table, the majority-only accuracy, the baseline's per-class recall.
-- **Fix:** retrain with `class_weight='balanced'`. Report the delta on macro-F1 as well as accuracy, because accuracy can fall while the model becomes genuinely more useful. Both numbers are shown.
+- **Fix:** retrain with `class_weight='balanced'`. The delta is judged on macro-F1, through the fix's `metric` field, because ROC-AUC barely moves under class weighting. Accuracy and ROC-AUC are also shown, because accuracy can fall while the model becomes genuinely more useful.
 
 ### 6.7 Identifier columns
 
@@ -221,7 +221,7 @@ The part that distinguishes PreFlight from a checklist. It must be rigorous enou
 | Multiclass | macro-F1 | accuracy, macro AUC |
 | Regression | R² | MAE, RMSE |
 
-Ranking uses the primary metric. The others are shown so a judge can see that a fix which lowers accuracy may raise macro-F1, which is the honest picture for imbalance fixes.
+Ranking uses the primary metric, unless the fix names its own `metric`. Only the class-imbalance fix does: it is judged on macro-F1. The others are shown so a judge can see that a fix which lowers accuracy may raise macro-F1, which is the honest picture for imbalance fixes.
 
 ### 7.3 Budget and degradation
 
@@ -254,7 +254,7 @@ The mode and the measured row count both go in the receipt. There is no manual o
 **The two gates.** A finding is ranked only if it passes both.
 
 1. **Statistical:** a two-sided paired t-test on the per-fold differences gives p < 0.05. A finding that fails is labelled `noise`, and the report says: *the change is not consistent enough across folds to tell apart from noise, so we cannot call it real.* A delta of exactly zero in every fold is also `noise`.
-2. **Practical:** `abs(delta) >= 0.005` on the primary metric. A finding that passes the first gate but fails this one is labelled `negligible`, and the report says the change is consistent but too small to matter in practice.
+2. **Practical:** `abs(delta) >= 0.005` on the metric the fix is judged on (§7.2). A finding that passes the first gate but fails this one is labelled `negligible`, and the report says the change is consistent but too small to matter in practice.
 
 Under the single-split fallback there are no fold differences to test, so only the practical gate applies, and the report says there is no spread.
 
@@ -308,7 +308,7 @@ Every finding is this object. The UI renders only this; it never reaches into th
     "rank": 1,
     "median_column_score": 0.564
   },
-  "proposed_fix": {"kind": "drop_column", "scope": "column", "args": {"column": "payment_received_date"}},
+  "proposed_fix": {"kind": "drop_column", "scope": "column", "args": {"column": "payment_received_date"}, "metric": null},
   "measurement": {
     "status": "measured",
     "mode": "kfold_5",
@@ -439,7 +439,9 @@ Registration is by decorator. `impact.py` iterates the registry and knows nothin
 @dataclass(frozen=True)
 class Fix:
     kind: str                      # "drop_column", "dedupe", "class_weight", ...
+    scope: str                     # "row_removal", "column" or "model_param"
     args: dict
+    metric: str | None = None      # None means the task's primary metric
 
 def apply_fix(df: pd.DataFrame, y: pd.Series, fix: Fix) -> tuple[pd.DataFrame, pd.Series, dict]
 ```

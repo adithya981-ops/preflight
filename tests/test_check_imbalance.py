@@ -17,6 +17,7 @@ def test_injected_imbalance_is_measured_exactly(seed):
     assert e["majority_only_accuracy"] == truth["majority"] / len(df)
     assert set(e["baseline_per_class_recall"]) == {"0", "1"}
     assert finding.proposed_fix.args == {"class_weight": "balanced"}
+    assert finding.proposed_fix.metric == "macro_f1"
 
 
 def test_injected_imbalance_in_multiclass_keeps_every_class():

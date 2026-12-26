@@ -46,7 +46,7 @@ def test_finding_serialises_and_requires_provenance():
         proposed_fix=Fix("drop_column", "column", {"column": "c"}),
     )
     d = Finding(**args, provenance={"function": "f"}).to_dict()
-    assert d["proposed_fix"] == {"kind": "drop_column", "scope": "column", "args": {"column": "c"}}
+    assert d["proposed_fix"] == {"kind": "drop_column", "scope": "column", "args": {"column": "c"}, "metric": None}
     assert d["measurement"] is None
     with pytest.raises(ValueError):
         Finding(**args, provenance={})
