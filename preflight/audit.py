@@ -10,6 +10,7 @@ from preflight.checks.base import Skipped
 from preflight.context import build_context
 from preflight.impact import measure_findings
 from preflight.io_load import load_csv_bytes
+from preflight.merging import merge_same_rows
 from preflight.profile import Task
 from preflight.ranking import Ranking, rank_findings
 from preflight.receipt import build_receipt
@@ -41,5 +42,5 @@ def run_audit(raw: bytes, target: str, task: Task | None = None) -> AuditReport:
     ctx = build_context(load_csv_bytes(raw), target, task)
     detected = run_checks(ctx)
     ctx.reference  # the receipt reports a reference even when nothing was found
-    ranking = rank_findings(measure_findings(ctx, detected.findings))
+    ranking = rank_findings(measure_findings(ctx, merge_same_rows(detected.findings)))
     return AuditReport(ranking, detected.skipped, build_receipt(ctx, time.perf_counter() - start))

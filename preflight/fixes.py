@@ -38,6 +38,17 @@ def _drop_contaminated_training_rows(data: FoldData, args: Args) -> np.ndarray:
     return ~np.isin(row_hashes(data.X_train), row_hashes(data.X_test))
 
 
+def _combined(data: FoldData, args: Args) -> np.ndarray:
+    """Keep only the training rows that every listed row_removal fix keeps."""
+    keep = np.ones(len(data.X_train), dtype=bool)
+    for fix in args["fixes"]:
+        scope, implementation = FIXES[fix.kind]
+        if scope != "row_removal":
+            raise InvalidFix(f"only row_removal fixes can be combined, not {fix.kind!r}")
+        keep &= implementation(data, fix.args)
+    return keep
+
+
 def _drop_column(data: FoldData, args: Args) -> list[str]:
     return [args["column"]]
 
@@ -56,6 +67,7 @@ def _unused_name(data: FoldData) -> str:
 FIXES: dict[str, tuple[FixScope, Callable[[FoldData, Args], Any]]] = {
     "dedupe": ("row_removal", _dedupe),
     "drop_contaminated_training_rows": ("row_removal", _drop_contaminated_training_rows),
+    "combined": ("row_removal", _combined),
     "drop_column": ("column", _drop_column),
     "class_weight": ("model_param", _class_weight),
 }

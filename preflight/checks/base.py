@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from importlib.metadata import version
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, get_args
 
@@ -61,6 +61,11 @@ class Finding:
     provenance: dict[str, Any]
     reading: str | None = None
     measurement: dict[str, Any] | None = None
+    # Ids of the findings merged into this one; empty if it was not merged.
+    causes: tuple[str, ...] = ()
+    # Positions of the rows a row finding is about. Used to spot findings that
+    # describe the same rows; left out of the report, which has the counts.
+    affected_rows: frozenset[int] | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not self.provenance.get("function"):
@@ -68,7 +73,9 @@ class Finding:
 
     def to_dict(self) -> dict[str, Any]:
         """Return the JSON-shaped form that the report renders."""
-        return asdict(self)
+        out = asdict(replace(self, affected_rows=None))
+        del out["affected_rows"]
+        return out
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from preflight.checks.base import Check, Finding, Fix, Skipped, make_provenance
@@ -26,6 +27,11 @@ def duplicate_stats(ctx: AuditContext) -> dict[str, Any]:
     }
 
 
+def duplicated_rows(ctx: AuditContext) -> frozenset[int]:
+    """Positions of every row that has at least one exact copy."""
+    return frozenset(np.flatnonzero(pd.Series(row_hashes(ctx.df)).duplicated(keep=False)).tolist())
+
+
 @register
 class DuplicateRows(Check):
     name = "duplicate_rows"
@@ -45,5 +51,6 @@ class DuplicateRows(Check):
                 evidence=stats,
                 proposed_fix=Fix("dedupe", "row_removal", {"key": "all_columns", "keep": "first"}),
                 provenance=make_provenance("checks.duplicates.duplicate_stats", ctx),
+                affected_rows=duplicated_rows(ctx),
             )
         ]

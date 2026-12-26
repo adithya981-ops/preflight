@@ -9,17 +9,19 @@ repeated. Results go to results/ as JSON, with the same table as Markdown.
 
 Scoring is strict. A fault counts as ranked only if the finding for exactly
 that fault (its check, and its column if it has one) is in the ranked list. A
+merged finding is a hit for each of the causes it names. A
 trial that errors is a miss. Every other ranked finding counts as false, even
 one that is a side effect of the injected fault.
 
 Before each audit an oracle applies the injected fault's known fix directly and
-records the paired 5-fold delta. The fault is "costly" if the size of that
-delta is at least ORACLE_MIN_DELTA, otherwise "harmless". The oracle works from
-the injector's ground truth, so it does not depend on detection or on the gates.
+records the paired 5-fold delta. Two definitions of "costly" are reported:
 
-The oracle and the engine measure the same delta, so a harmless fault cannot
-pass the practical gate: "fault silent" is true by construction. "Report
-silent", meaning nothing at all was ranked, is the informative rate.
+  loose  the size of the delta is at least ORACLE_MIN_DELTA
+  tight  loose, and a paired t-test on the oracle's fold deltas gives p below
+         ORACLE_MAX_P
+
+Every other fault is "harmless" under that definition. The oracle works from
+the injector's ground truth, so it does not depend on detection.
 """
 
 from __future__ import annotations
@@ -45,9 +47,11 @@ import numpy as np
 import pandas as pd
 from sklearn import datasets as sk
 
+from scipy.stats import ttest_1samp
+
 import injectors as inj
 from preflight.audit import run_audit
-from preflight.checks.base import Fix, library_versions
+from preflight.checks.base import Finding, Fix, library_versions
 from preflight.context import build_context
 from preflight.impact import MAX_P_VALUE, MIN_ABS_DELTA, apply_within_scope
 from preflight.io_load import load_csv_bytes
@@ -55,7 +59,21 @@ from preflight.modeling import evaluate
 from preflight.ranking import Ranking
 from preflight.splitting import KFOLD_MAX_ROWS
 
-ORACLE_MIN_DELTA = 0.005  # set here, independently of the engine's own gate
+# Set here rather than imported, so changing the engine's gates cannot move them.
+ORACLE_MIN_DELTA = 0.005
+ORACLE_MAX_P = 0.05
+DEFINITIONS = ("loose", "tight")
+
+CAVEAT = """\
+The oracle measures on the same folds as the engine, so the two agree by
+construction unless a finding was merged. The tight definition also applies the
+same test as the engine's gates. Its ranked rate therefore shows only that costly
+faults are detected and reported, NOT that the gates judge cost correctly.
+In the same way, "fault silent" is close to 100% by construction under both
+definitions. The informative rates are the loose ranked rate and "report
+silent", which means that nothing at all was ranked.
+"""
+
 BASE_SEED = 0  # base datasets are fixed; only the faults are random
 
 
@@ -177,20 +195,35 @@ def oracle(raw: bytes, fix: Fix) -> dict[str, Any]:
     repaired = evaluate(ctx.X, ctx.y, ctx.task, ctx.split, partial(apply_within_scope, fix=fix))
     deltas = [b - a for a, b in zip(reference.values(metric), repaired.values(metric)) if None not in (a, b)]
     if not deltas:
-        return {"metric": metric, "delta": None, "fold_deltas": [], "costly": None}
+        return {"metric": metric, "delta": None, "p_value": None, "fold_deltas": [], "costly": {d: None for d in DEFINITIONS}}
     delta = float(np.mean(deltas))
-    return {"metric": metric, "delta": delta, "fold_deltas": deltas, "costly": abs(delta) >= ORACLE_MIN_DELTA}
+    p_value = _p_value(deltas)
+    loose = abs(delta) >= ORACLE_MIN_DELTA
+    tight = loose and p_value is not None and p_value < ORACLE_MAX_P
+    return {"metric": metric, "delta": delta, "p_value": p_value, "fold_deltas": deltas, "costly": {"loose": loose, "tight": tight}}
+
+
+def _p_value(deltas: list[float]) -> float | None:
+    """The oracle's own paired t-test. None if it cannot be computed."""
+    if len(deltas) < 2 or not any(deltas):
+        return None
+    if len(set(deltas)) == 1:
+        return 0.0
+    return float(ttest_1samp(deltas, 0.0).pvalue)
 
 
 def score(ranking: Ranking, injected: str) -> dict[str, Any]:
     """Score one ranking against the id of the injected fault's finding."""
-    ranked = [f.id for f in ranking.ranked]
-    rank = ranked.index(injected) + 1 if injected in ranked else None
+
+    def hit(f: Finding) -> bool:
+        return injected == f.id or injected in f.causes
+
+    rank = next((i for i, f in enumerate(ranking.ranked, start=1) if hit(f)), None)
     groups = {"negligible": ranking.negligible, "noise": ranking.noise, "unmeasured": ranking.unmeasured}
-    status = "ranked" if rank else next((g for g, fs in groups.items() if injected in {f.id for f in fs}), "not_detected")
+    status = "ranked" if rank else next((g for g, fs in groups.items() if any(map(hit, fs))), "not_detected")
     everything = [f for fs in (ranking.ranked, *groups.values()) for f in fs]
-    measurement = next((f.measurement for f in everything if f.id == injected), None) or {}
-    false = [i for i in ranked if i != injected]
+    measurement = next((f.measurement for f in everything if hit(f)), None) or {}
+    false = [f.id for f in ranking.ranked if not hit(f)]
     return {
         "status": status,
         "rank": rank,
@@ -263,14 +296,15 @@ def summarise(clean: list[dict[str, Any]], trials: list[dict[str, Any]]) -> dict
     def grouped(key: str) -> dict[str, Any]:
         return {k: rates([t for t in trials if t[key] == k]) for k in dict.fromkeys(t[key] for t in trials)}
 
-    def cost(row: dict[str, Any]) -> bool | None:
-        return row.get("oracle", {}).get("costly")
+    def cost(row: dict[str, Any], definition: str) -> bool | None:
+        return row.get("oracle", {}).get("costly", {}).get(definition)
 
     def share(rows: list[dict[str, Any]], hit: Callable[[dict[str, Any]], bool]) -> float | None:
         return sum(hit(r) for r in rows) / len(rows) if rows else None
 
-    def by_cost(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        costly, harmless = [r for r in rows if cost(r) is True], [r for r in rows if cost(r) is False]
+    def by_cost(rows: list[dict[str, Any]], definition: str) -> dict[str, Any]:
+        costly = [r for r in rows if cost(r, definition) is True]
+        harmless = [r for r in rows if cost(r, definition) is False]
         return {
             "costly": len(costly),
             "costly_ranked_rate": share(costly, lambda r: r["status"] == "ranked"),
@@ -288,8 +322,11 @@ def summarise(clean: list[dict[str, Any]], trials: list[dict[str, Any]]) -> dict
         "by_injector": grouped("injector"),
         "by_task": grouped("task"),
         "oracle": {
-            "overall": by_cost(trials),
-            "by_injector": {k: by_cost([t for t in trials if t["injector"] == k]) for k in dict.fromkeys(t["injector"] for t in trials)},
+            d: {
+                "overall": by_cost(trials, d),
+                "by_injector": {k: by_cost([t for t in trials if t["injector"] == k], d) for k in dict.fromkeys(t["injector"] for t in trials)},
+            }
+            for d in DEFINITIONS
         },
         "clean": {
             "datasets": len(clean),
@@ -323,21 +360,26 @@ def markdown(report: dict[str, Any]) -> str:
     def pct(v: float | None) -> str:
         return num(v, ".1%")
 
-    lines += [f"## By oracle cost (costly: size of delta at least {report['settings']['oracle_min_delta']})", ""]
+    settings = report["settings"]
+    lines += ["## By oracle cost", "", f"- loose: size of delta at least {settings['oracle_min_delta']}"]
+    lines += [f"- tight: loose, and paired t-test p below {settings['oracle_max_p']}", "", report["caveat"]]
     lines += table(
-        ["fault", "costly", "ranked", "top-1", "top-3", "harmless", "fault silent", "report silent", "unknown"],
-        [[k, r["costly"], pct(r["costly_ranked_rate"]), pct(r["costly_top1_rate"]), pct(r["costly_top3_rate"]), r["harmless"],
+        ["fault", "definition", "costly", "ranked", "top-1", "top-3", "harmless", "fault silent", "report silent", "unknown"],
+        [[k, d, r["costly"], pct(r["costly_ranked_rate"]), pct(r["costly_top1_rate"]), pct(r["costly_top3_rate"]), r["harmless"],
           pct(r["harmless_fault_silent_rate"]), pct(r["harmless_report_silent_rate"]), r["cost_unknown"]]
-         for k, r in [("all", s["oracle"]["overall"]), *s["oracle"]["by_injector"].items()]],
+         for k in ("all", *s["by_injector"])
+         for d in DEFINITIONS
+         for r in [s["oracle"][d]["overall"] if k == "all" else s["oracle"][d]["by_injector"][k]]],
     )
     lines += ["## Clean datasets", ""] + table(
         ["dataset", "task", "false findings", "which"],
         [[c["base"], c["task"], num(c["false_findings"], "d"), c.get("error") or ", ".join(c["false_finding_ids"])] for c in report["clean"]],
     )
     lines += ["## Trials", ""] + table(
-        ["#", "dataset", "fault", "oracle delta", "costly", "status", "rank", "top-1", "top-3", "false", "delta", "p"],
+        ["#", "dataset", "fault", "oracle delta", "oracle p", "loose", "tight", "status", "rank", "top-1", "top-3", "false", "delta", "p"],
         [[t["trial"], t["base"], t["injector"], num(t.get("oracle", {}).get("delta"), "+.4f"),
-          {True: "yes", False: "no", None: "-"}[t.get("oracle", {}).get("costly")], t["status"], num(t["rank"], "d"), "yes" if t["ranked_first"] else "no",
+          num(t.get("oracle", {}).get("p_value"), ".2g"),
+          *({True: "yes", False: "no", None: "-"}[t.get("oracle", {}).get("costly", {}).get(d)] for d in DEFINITIONS), t["status"], num(t["rank"], "d"), "yes" if t["ranked_first"] else "no",
           "yes" if t["in_top_three"] else "no", num(t["false_findings"], "d"), num(t.get("delta"), "+.4f"),
           num(t.get("p_value"), ".2g")] for t in report["trials"]],
     )
@@ -378,9 +420,11 @@ def main() -> int:
             "max_p_value": MAX_P_VALUE,
             "min_abs_delta": MIN_ABS_DELTA,
             "oracle_min_delta": ORACLE_MIN_DELTA,
+            "oracle_max_p": ORACLE_MAX_P,
             "kfold_max_rows": KFOLD_MAX_ROWS,
         },
         "library_versions": library_versions(),
+        "caveat": CAVEAT,
         "summary": summarise(clean, trials),
         "clean": clean,
         "trials": trials,

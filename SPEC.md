@@ -146,6 +146,8 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 - **Evidence:** duplicate count, duplicate fraction, the largest duplicate group size, and the count of feature-identical rows with disagreeing targets.
 - **Fix:** drop duplicates, keeping the first occurrence.
 
+**Merging with contamination.** When every row in the duplicates finding is also in the contamination finding (§6.3), or the other way round, the two are merged into one finding that names both causes. Its fix applies both row removals together, inside the training part of each fold.
+
 ### 6.5 Near-duplicate rows
 
 - **Computes:** numeric columns standardised, categorical columns one-hot encoded and scaled, then a nearest-neighbour query (`sklearn.neighbors.NearestNeighbors`, `n_neighbors=2`). Distance to the nearest other row is collected for all rows.
