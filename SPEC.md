@@ -37,7 +37,7 @@ This is the central constraint on the build. Every rule below is enforceable and
 
 ### 2.3 Honest note on thresholds
 
-Detectors use numeric thresholds to decide which columns are worth testing, for example a single-feature AUC above 0.95. These thresholds are **candidate generation only**. They never set a finding's rank or its reported cost. A false candidate costs one retrain, measures a delta near zero, and falls out of the top findings automatically. State this in the pitch; a judge will ask.
+Detectors use numeric thresholds to decide which columns are worth testing, for example a single-feature AUC of 0.80 or more. These thresholds are **candidate generation only**. They never set a finding's rank or its reported cost. A false candidate costs one retrain, measures a delta near zero, and falls out of the top findings automatically. State this in the pitch; a judge will ask.
 
 ---
 
@@ -120,7 +120,7 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 ### 6.1 Dominant feature — single-feature predictive power
 
 - **Computes:** for every non-target column, fit a depth-3 decision tree on that column alone using the training split, then score on the test split. Metric: ROC-AUC for binary, macro one-vs-rest AUC for multiclass, R² for regression. Categorical columns are ordinal-encoded for this probe only.
-- **Candidate when:** AUC ≥ 0.95, or R² ≥ 0.90.
+- **Candidate when:** AUC ≥ 0.80, or R² ≥ 0.70. The cutoff is deliberately low, so honest strong predictors are flagged too; the wording rule below exists for them.
 - **Evidence:** the single-feature score; the full baseline's score on the same held-out rows and the ratio between the two; the gap to the second-highest column; the full ranked table of all columns' single-feature scores so the user sees the distribution; and the column's top split. Candidates are ordered by the ratio.
 - **Fix:** drop the column.
 - **Wording:** a dominant feature is either a strong legitimate predictor or a value only known after the outcome, and statistics cannot tell which. The title and reading state what was measured and ask whether the value is available before prediction time. They never assert a cause. Removing a dominant feature usually *lowers* the score; the report says the model was relying on the column, which is valid only if its value is available before prediction time.

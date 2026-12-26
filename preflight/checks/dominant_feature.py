@@ -23,8 +23,8 @@ from preflight.registry import register
 from preflight.splitting import SEED
 
 # Candidate generation only: these never set a finding's rank or its cost.
-AUC_THRESHOLD = 0.95
-R2_THRESHOLD = 0.90
+AUC_THRESHOLD = 0.80
+R2_THRESHOLD = 0.70
 PROBE_DEPTH = 3
 
 

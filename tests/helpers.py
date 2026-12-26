@@ -15,7 +15,9 @@ def clean(task: str = "binary", n: int = 600, seed: int = 0) -> pd.DataFrame:
     """Learnable data with none of the faults the checks look for."""
     rng = np.random.default_rng(seed)
     df = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n), "c": rng.choice(["p", "q", "r"], n)})
-    signal = df["a"] + df["b"] + rng.normal(0, 0.5, n)
+    # Spread over enough columns that no single one is dominant.
+    df = df.assign(d=rng.normal(size=n), e=rng.normal(size=n), f=rng.normal(size=n))
+    signal = df[["a", "b", "d", "e", "f"]].sum(axis=1) + rng.normal(0, 0.5, n)
     if task == "regression":
         return df.assign(y=signal)
     return df.assign(y=pd.qcut(signal, 2 if task == "binary" else 3, labels=False))

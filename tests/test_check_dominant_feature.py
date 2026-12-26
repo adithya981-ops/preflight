@@ -19,13 +19,21 @@ def test_injected_leak_is_the_only_finding(task, categorical, seed):
     assert finding.column == truth["column"]
     assert finding.proposed_fix.args == {"column": truth["column"]}
     assert finding.evidence["rank"] == 1
-    assert finding.statistic["value"] >= (0.90 if task == "regression" else 0.95)
+    assert finding.statistic["value"] >= (0.70 if task == "regression" else 0.80)
     assert {r["column"] for r in finding.evidence["all_columns"]} == set(df.columns) - {"y"}
 
 
 @pytest.mark.parametrize("task", ["binary", "multiclass", "regression"])
 def test_clean_data_has_no_finding(task):
     assert found(clean(task), CHECK) == []
+
+
+def test_a_strong_legitimate_predictor_is_also_a_candidate():
+    df = clean()
+    signal = df["a"] * 2 + df["b"]
+    (finding,) = found(df.assign(y=(signal > signal.median()).astype(int)), CHECK)
+    assert finding.column == "a" and 0.80 <= finding.statistic["value"] < 0.95
+    assert finding.title.endswith("Is it available before prediction time?")
 
 
 def test_top_split_reports_the_leak_boundary():

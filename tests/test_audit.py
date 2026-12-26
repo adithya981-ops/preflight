@@ -76,7 +76,7 @@ def test_receipt():
     r = report.receipt
     n = sum(len(g) for g in (report.ranking.ranked, report.ranking.negligible, report.ranking.noise))
     assert r["sha256"] == hashlib.sha256(raw).hexdigest()
-    assert (r["rows_uploaded"], r["rows_used"], r["columns"]) == (605, 605, 7)
+    assert (r["rows_uploaded"], r["rows_used"], r["columns"]) == (605, 605, 10)
     assert (r["seed"], r["split_mode"], r["folds"]) == (42, "kfold_5", 5)
     assert r["model_fits"] == {"reference": 5, "variants": 5 * n, "total": 5 * (n + 1)}
     assert {"python", "lightgbm", "joblib"} <= set(r["library_versions"])
