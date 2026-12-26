@@ -1,0 +1,749 @@
+{
+  "ranked": [
+    {
+      "id": "dominant_feature::Curricular units 2nd sem (grade)",
+      "check": "dominant_feature",
+      "severity_hint": "medium",
+      "column": "Curricular units 2nd sem (grade)",
+      "title": "Column alone scores macro AUC 0.747. Is it available before prediction time?",
+      "statistic": {
+        "name": "single_feature_auc",
+        "value": 0.746630091139927
+      },
+      "evidence": {
+        "single_feature_auc": 0.746630091139927,
+        "baseline_auc": 0.8807362703167781,
+        "auc_ratio_to_baseline": 0.8477340110807329,
+        "gap_to_second_highest": -0.02275950733645593,
+        "rank": 3,
+        "clears_cutoff": false,
+        "median_column_score": 0.5464910916807071,
+        "top_split": {
+          "kind": "numeric",
+          "threshold": 11.154762268066406
+        },
+        "all_columns": [
+          {
+            "column": "Curricular units 2nd sem (approved)",
+            "score": 0.794561653423609
+          },
+          {
+            "column": "Curricular units 1st sem (approved)",
+            "score": 0.7693895984763829
+          },
+          {
+            "column": "Curricular units 2nd sem (grade)",
+            "score": 0.746630091139927
+          },
+          {
+            "column": "Curricular units 1st sem (grade)",
+            "score": 0.7173175783802758
+          },
+          {
+            "column": "Curricular units 2nd sem (evaluations)",
+            "score": 0.6556777383175798
+          },
+          {
+            "column": "Curricular units 1st sem (evaluations)",
+            "score": 0.6420390826777483
+          },
+          {
+            "column": "Course",
+            "score": 0.6212525360807
+          },
+          {
+            "column": "Curricular units 2nd sem (enrolled)",
+            "score": 0.6192877512392122
+          },
+          {
+            "column": "Application mode",
+            "score": 0.6187858350363068
+          },
+          {
+            "column": "Age at enrollment",
+            "score": 0.6162990547426358
+          },
+          {
+            "column": "Curricular units 1st sem (enrolled)",
+            "score": 0.6123567604672404
+          },
+          {
+            "column": "Tuition fees up to date",
+            "score": 0.6063342954743733
+          },
+          {
+            "column": "Previous qualification (grade)",
+            "score": 0.592482936970296
+          },
+          {
+            "column": "Scholarship holder",
+            "score": 0.5830110483150244
+          },
+          {
+            "column": "Gender",
+            "score": 0.5803687853513425
+          },
+          {
+            "column": "Mother's qualification",
+            "score": 0.5552732911205508
+          },
+          {
+            "column": "Previous qualification",
+            "score": 0.548241254506852
+          },
+          {
+            "column": "Debtor",
+            "score": 0.5473662898415926
+          },
+          {
+            "column": "Father's qualification",
+            "score": 0.5456158935198214
+          },
+          {
+            "column": "Admission grade",
+            "score": 0.5416753236022314
+          },
+          {
+            "column": "Mother's occupation",
+            "score": 0.5357185580395147
+          },
+          {
+            "column": "Displaced",
+            "score": 0.5301875007962589
+          },
+          {
+            "column": "Father's occupation",
+            "score": 0.5299188055787702
+          },
+          {
+            "column": "Application order",
+            "score": 0.5271450915881396
+          },
+          {
+            "column": "Marital status",
+            "score": 0.5215102763686895
+          },
+          {
+            "column": "Curricular units 2nd sem (without evaluations)",
+            "score": 0.5208410459932984
+          },
+          {
+            "column": "Curricular units 1st sem (credited)",
+            "score": 0.5161402047589235
+          },
+          {
+            "column": "Curricular units 1st sem (without evaluations)",
+            "score": 0.5143436066464607
+          },
+          {
+            "column": "Curricular units 2nd sem (credited)",
+            "score": 0.5123208017977318
+          },
+          {
+            "column": "Daytime/evening attendance\t",
+            "score": 0.5118690855478795
+          },
+          {
+            "column": "GDP",
+            "score": 0.5049651462886758
+          },
+          {
+            "column": "Inflation rate",
+            "score": 0.503127233071977
+          },
+          {
+            "column": "Nacionality",
+            "score": 0.4992693977143738
+          },
+          {
+            "column": "Educational special needs",
+            "score": 0.4989112467912169
+          },
+          {
+            "column": "International",
+            "score": 0.49697794150521163
+          },
+          {
+            "column": "Unemployment rate",
+            "score": 0.49374153662083176
+          }
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "Curricular units 2nd sem (grade)"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.dominant_feature.single_feature_probe",
+        "inputs": {
+          "rows": 4424,
+          "seed": 42,
+          "rows_train": 3539,
+          "rows_test": 885,
+          "candidate_threshold": 0.8,
+          "always_measured": 3,
+          "baseline_metric": "macro_auc"
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": "Used alone, this column scores macro AUC 0.747 on held-out rows. The model using every column scores 0.881 on the same rows, a ratio of 0.848. The highest column scores 0.795. Is this column's value available before prediction time?",
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "macro_f1",
+        "reference_score": 0.7034247455062262,
+        "variant_score": 0.7183686250929318,
+        "delta": 0.014943879586705577,
+        "delta_sd": 0.009119761428922069,
+        "delta_range": [
+          0.005806007163877691,
+          0.028384064939260156
+        ],
+        "fold_deltas": [
+          0.028384064939260156,
+          0.007659479135737612,
+          0.014086308177413964,
+          0.005806007163877691,
+          0.018783538517238463
+        ],
+        "p_value": 0.021502899503434484,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "macro_auc": {
+            "reference_score": 0.8906314201861804,
+            "variant_score": 0.8923122556435281,
+            "delta": 0.0016808354573477624
+          },
+          "accuracy": {
+            "reference_score": 0.7750880691259555,
+            "variant_score": 0.7816427640156454,
+            "delta": 0.006554694889689849
+          }
+        },
+        "reading": "With only this fix applied, macro-F1 rises by 0.0149, give or take 0.0091 across 5 folds (paired t-test p = 0.0215).",
+        "seconds": 0.5538544000010006
+      },
+      "causes": []
+    },
+    {
+      "id": "dominant_feature::Curricular units 2nd sem (approved)",
+      "check": "dominant_feature",
+      "severity_hint": "medium",
+      "column": "Curricular units 2nd sem (approved)",
+      "title": "Column alone scores macro AUC 0.795. Is it available before prediction time?",
+      "statistic": {
+        "name": "single_feature_auc",
+        "value": 0.794561653423609
+      },
+      "evidence": {
+        "single_feature_auc": 0.794561653423609,
+        "baseline_auc": 0.8807362703167781,
+        "auc_ratio_to_baseline": 0.9021561620686129,
+        "gap_to_second_highest": 0.025172054947226075,
+        "rank": 1,
+        "clears_cutoff": false,
+        "median_column_score": 0.5464910916807071,
+        "top_split": {
+          "kind": "numeric",
+          "threshold": 3.5
+        },
+        "all_columns": [
+          {
+            "column": "Curricular units 2nd sem (approved)",
+            "score": 0.794561653423609
+          },
+          {
+            "column": "Curricular units 1st sem (approved)",
+            "score": 0.7693895984763829
+          },
+          {
+            "column": "Curricular units 2nd sem (grade)",
+            "score": 0.746630091139927
+          },
+          {
+            "column": "Curricular units 1st sem (grade)",
+            "score": 0.7173175783802758
+          },
+          {
+            "column": "Curricular units 2nd sem (evaluations)",
+            "score": 0.6556777383175798
+          },
+          {
+            "column": "Curricular units 1st sem (evaluations)",
+            "score": 0.6420390826777483
+          },
+          {
+            "column": "Course",
+            "score": 0.6212525360807
+          },
+          {
+            "column": "Curricular units 2nd sem (enrolled)",
+            "score": 0.6192877512392122
+          },
+          {
+            "column": "Application mode",
+            "score": 0.6187858350363068
+          },
+          {
+            "column": "Age at enrollment",
+            "score": 0.6162990547426358
+          },
+          {
+            "column": "Curricular units 1st sem (enrolled)",
+            "score": 0.6123567604672404
+          },
+          {
+            "column": "Tuition fees up to date",
+            "score": 0.6063342954743733
+          },
+          {
+            "column": "Previous qualification (grade)",
+            "score": 0.592482936970296
+          },
+          {
+            "column": "Scholarship holder",
+            "score": 0.5830110483150244
+          },
+          {
+            "column": "Gender",
+            "score": 0.5803687853513425
+          },
+          {
+            "column": "Mother's qualification",
+            "score": 0.5552732911205508
+          },
+          {
+            "column": "Previous qualification",
+            "score": 0.548241254506852
+          },
+          {
+            "column": "Debtor",
+            "score": 0.5473662898415926
+          },
+          {
+            "column": "Father's qualification",
+            "score": 0.5456158935198214
+          },
+          {
+            "column": "Admission grade",
+            "score": 0.5416753236022314
+          },
+          {
+            "column": "Mother's occupation",
+            "score": 0.5357185580395147
+          },
+          {
+            "column": "Displaced",
+            "score": 0.5301875007962589
+          },
+          {
+            "column": "Father's occupation",
+            "score": 0.5299188055787702
+          },
+          {
+            "column": "Application order",
+            "score": 0.5271450915881396
+          },
+          {
+            "column": "Marital status",
+            "score": 0.5215102763686895
+          },
+          {
+            "column": "Curricular units 2nd sem (without evaluations)",
+            "score": 0.5208410459932984
+          },
+          {
+            "column": "Curricular units 1st sem (credited)",
+            "score": 0.5161402047589235
+          },
+          {
+            "column": "Curricular units 1st sem (without evaluations)",
+            "score": 0.5143436066464607
+          },
+          {
+            "column": "Curricular units 2nd sem (credited)",
+            "score": 0.5123208017977318
+          },
+          {
+            "column": "Daytime/evening attendance\t",
+            "score": 0.5118690855478795
+          },
+          {
+            "column": "GDP",
+            "score": 0.5049651462886758
+          },
+          {
+            "column": "Inflation rate",
+            "score": 0.503127233071977
+          },
+          {
+            "column": "Nacionality",
+            "score": 0.4992693977143738
+          },
+          {
+            "column": "Educational special needs",
+            "score": 0.4989112467912169
+          },
+          {
+            "column": "International",
+            "score": 0.49697794150521163
+          },
+          {
+            "column": "Unemployment rate",
+            "score": 0.49374153662083176
+          }
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "Curricular units 2nd sem (approved)"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.dominant_feature.single_feature_probe",
+        "inputs": {
+          "rows": 4424,
+          "seed": 42,
+          "rows_train": 3539,
+          "rows_test": 885,
+          "candidate_threshold": 0.8,
+          "always_measured": 3,
+          "baseline_metric": "macro_auc"
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": "Used alone, this column scores macro AUC 0.795 on held-out rows. The model using every column scores 0.881 on the same rows, a ratio of 0.902. The second-highest column scores 0.769, a gap of 0.025. Is this column's value available before prediction time?",
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "macro_f1",
+        "reference_score": 0.7034247455062262,
+        "variant_score": 0.6900006934672792,
+        "delta": -0.013424052038947032,
+        "delta_sd": 0.005569376902098114,
+        "delta_range": [
+          -0.021027046385171277,
+          -0.008747622825572843
+        ],
+        "fold_deltas": [
+          -0.0104756429543853,
+          -0.021027046385171277,
+          -0.008747622825572843,
+          -0.017660134862926835,
+          -0.009209813166678904
+        ],
+        "p_value": 0.005731533143648839,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "macro_auc": {
+            "reference_score": 0.8906314201861804,
+            "variant_score": 0.8813675659311917,
+            "delta": -0.009263854254988657
+          },
+          "accuracy": {
+            "reference_score": 0.7750880691259555,
+            "variant_score": 0.7640123220083339,
+            "delta": -0.011075747117621604
+          }
+        },
+        "reading": "With only this fix applied, macro-F1 falls by 0.0134, give or take 0.0056 across 5 folds (paired t-test p = 0.00573). The model was relying on this column; that is only valid if its value is available before prediction time.",
+        "seconds": 0.5534168999984104
+      },
+      "causes": []
+    },
+    {
+      "id": "dominant_feature::Curricular units 1st sem (approved)",
+      "check": "dominant_feature",
+      "severity_hint": "medium",
+      "column": "Curricular units 1st sem (approved)",
+      "title": "Column alone scores macro AUC 0.769. Is it available before prediction time?",
+      "statistic": {
+        "name": "single_feature_auc",
+        "value": 0.7693895984763829
+      },
+      "evidence": {
+        "single_feature_auc": 0.7693895984763829,
+        "baseline_auc": 0.8807362703167781,
+        "auc_ratio_to_baseline": 0.8735754668076214,
+        "gap_to_second_highest": 0.0,
+        "rank": 2,
+        "clears_cutoff": false,
+        "median_column_score": 0.5464910916807071,
+        "top_split": {
+          "kind": "numeric",
+          "threshold": 4.5
+        },
+        "all_columns": [
+          {
+            "column": "Curricular units 2nd sem (approved)",
+            "score": 0.794561653423609
+          },
+          {
+            "column": "Curricular units 1st sem (approved)",
+            "score": 0.7693895984763829
+          },
+          {
+            "column": "Curricular units 2nd sem (grade)",
+            "score": 0.746630091139927
+          },
+          {
+            "column": "Curricular units 1st sem (grade)",
+            "score": 0.7173175783802758
+          },
+          {
+            "column": "Curricular units 2nd sem (evaluations)",
+            "score": 0.6556777383175798
+          },
+          {
+            "column": "Curricular units 1st sem (evaluations)",
+            "score": 0.6420390826777483
+          },
+          {
+            "column": "Course",
+            "score": 0.6212525360807
+          },
+          {
+            "column": "Curricular units 2nd sem (enrolled)",
+            "score": 0.6192877512392122
+          },
+          {
+            "column": "Application mode",
+            "score": 0.6187858350363068
+          },
+          {
+            "column": "Age at enrollment",
+            "score": 0.6162990547426358
+          },
+          {
+            "column": "Curricular units 1st sem (enrolled)",
+            "score": 0.6123567604672404
+          },
+          {
+            "column": "Tuition fees up to date",
+            "score": 0.6063342954743733
+          },
+          {
+            "column": "Previous qualification (grade)",
+            "score": 0.592482936970296
+          },
+          {
+            "column": "Scholarship holder",
+            "score": 0.5830110483150244
+          },
+          {
+            "column": "Gender",
+            "score": 0.5803687853513425
+          },
+          {
+            "column": "Mother's qualification",
+            "score": 0.5552732911205508
+          },
+          {
+            "column": "Previous qualification",
+            "score": 0.548241254506852
+          },
+          {
+            "column": "Debtor",
+            "score": 0.5473662898415926
+          },
+          {
+            "column": "Father's qualification",
+            "score": 0.5456158935198214
+          },
+          {
+            "column": "Admission grade",
+            "score": 0.5416753236022314
+          },
+          {
+            "column": "Mother's occupation",
+            "score": 0.5357185580395147
+          },
+          {
+            "column": "Displaced",
+            "score": 0.5301875007962589
+          },
+          {
+            "column": "Father's occupation",
+            "score": 0.5299188055787702
+          },
+          {
+            "column": "Application order",
+            "score": 0.5271450915881396
+          },
+          {
+            "column": "Marital status",
+            "score": 0.5215102763686895
+          },
+          {
+            "column": "Curricular units 2nd sem (without evaluations)",
+            "score": 0.5208410459932984
+          },
+          {
+            "column": "Curricular units 1st sem (credited)",
+            "score": 0.5161402047589235
+          },
+          {
+            "column": "Curricular units 1st sem (without evaluations)",
+            "score": 0.5143436066464607
+          },
+          {
+            "column": "Curricular units 2nd sem (credited)",
+            "score": 0.5123208017977318
+          },
+          {
+            "column": "Daytime/evening attendance\t",
+            "score": 0.5118690855478795
+          },
+          {
+            "column": "GDP",
+            "score": 0.5049651462886758
+          },
+          {
+            "column": "Inflation rate",
+            "score": 0.503127233071977
+          },
+          {
+            "column": "Nacionality",
+            "score": 0.4992693977143738
+          },
+          {
+            "column": "Educational special needs",
+            "score": 0.4989112467912169
+          },
+          {
+            "column": "International",
+            "score": 0.49697794150521163
+          },
+          {
+            "column": "Unemployment rate",
+            "score": 0.49374153662083176
+          }
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "Curricular units 1st sem (approved)"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.dominant_feature.single_feature_probe",
+        "inputs": {
+          "rows": 4424,
+          "seed": 42,
+          "rows_train": 3539,
+          "rows_test": 885,
+          "candidate_threshold": 0.8,
+          "always_measured": 3,
+          "baseline_metric": "macro_auc"
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": "Used alone, this column scores macro AUC 0.769 on held-out rows. The model using every column scores 0.881 on the same rows, a ratio of 0.874. The highest column scores 0.795. Is this column's value available before prediction time?",
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "macro_f1",
+        "reference_score": 0.7034247455062262,
+        "variant_score": 0.69548229809891,
+        "delta": -0.007942447407316111,
+        "delta_sd": 0.006010137455841176,
+        "delta_range": [
+          -0.01636748990232384,
+          -0.00027638032397081513
+        ],
+        "fold_deltas": [
+          -0.01055640090312382,
+          -0.0052033657872487815,
+          -0.0073086001199133,
+          -0.01636748990232384,
+          -0.00027638032397081513
+        ],
+        "p_value": 0.04176201319281479,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "macro_auc": {
+            "reference_score": 0.8906314201861804,
+            "variant_score": 0.8852044008716575,
+            "delta": -0.00542701931452283
+          },
+          "accuracy": {
+            "reference_score": 0.7750880691259555,
+            "variant_score": 0.7667252089884193,
+            "delta": -0.008362860137536177
+          }
+        },
+        "reading": "With only this fix applied, macro-F1 falls by 0.0079, give or take 0.0060 across 5 folds (paired t-test p = 0.0418). The model was relying on this column; that is only valid if its value is available before prediction time.",
+        "seconds": 0.5431080000016664
+      },
+      "causes": []
+    }
+  ],
+  "negligible": [],
+  "noise": [],
+  "unmeasured": [],
+  "skipped_checks": [],
+  "receipt": {
+    "sha256": "3ef126de5cefff26eb11fbb4237f1a1401cb64b488e2f1d598c23cedeb4c45ae",
+    "rows_uploaded": 4424,
+    "rows_used": 4424,
+    "columns": 37,
+    "encoding": "utf-8",
+    "delimiter": ";",
+    "target": "Target",
+    "task": "multiclass",
+    "task_overridden": false,
+    "seed": 42,
+    "split_mode": "kfold_5",
+    "folds": 5,
+    "model_fits": {
+      "reference": 5,
+      "variants": 15,
+      "total": 20
+    },
+    "notes": [],
+    "library_versions": {
+      "python": "3.12.10",
+      "joblib": "1.6.0",
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1"
+    },
+    "seconds": 2.4283140000006824
+  }
+}

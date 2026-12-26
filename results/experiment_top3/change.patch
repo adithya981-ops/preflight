@@ -1,0 +1,97 @@
+diff --git a/preflight/checks/dominant_feature.py b/preflight/checks/dominant_feature.py
+index d851b05..8a8f640 100644
+--- a/preflight/checks/dominant_feature.py
++++ b/preflight/checks/dominant_feature.py
+@@ -26,6 +26,8 @@ from preflight.splitting import SEED
+ AUC_THRESHOLD = 0.80
+ R2_THRESHOLD = 0.70
+ PROBE_DEPTH = 3
++# The highest-scoring columns are always measured, whatever they score.
++ALWAYS_MEASURED = 3
+ 
+ 
+ @dataclass(frozen=True)
+@@ -94,9 +96,7 @@ class DominantFeature(Check):
+ 
+         regression = ctx.task == "regression"
+         threshold = R2_THRESHOLD if regression else AUC_THRESHOLD
+-        candidates = [p for p in probes if p.score >= threshold]
+-        if not candidates:
+-            return []
++        candidates = [p for i, p in enumerate(probes) if i < ALWAYS_MEASURED or p.score >= threshold]
+ 
+         short = "r2" if regression else "auc"
+         metric = {"binary": "roc_auc", "multiclass": "macro_auc", "regression": "r2"}[ctx.task]
+@@ -116,7 +116,7 @@ class DominantFeature(Check):
+             Finding(
+                 id=f"{self.name}::{p.column}",
+                 check=self.name,
+-                severity_hint="high",
++                severity_hint="high" if p.score >= threshold else "medium",
+                 column=p.column,
+                 title=f"Column alone scores {label} {p.score:.3f}. Is it available before prediction time?",
+                 statistic={"name": f"single_feature_{short}", "value": p.score},
+@@ -127,6 +127,7 @@ class DominantFeature(Check):
+                     # Positive only for the highest column; zero for the second.
+                     "gap_to_second_highest": p.score - second_highest,
+                     "rank": rank,
++                    "clears_cutoff": p.score >= threshold,
+                     "median_column_score": median,
+                     "top_split": p.top_split,
+                     "all_columns": table,
+@@ -138,6 +139,7 @@ class DominantFeature(Check):
+                     rows_train=len(fold.train),
+                     rows_test=len(fold.test),
+                     candidate_threshold=threshold,
++                    always_measured=ALWAYS_MEASURED,
+                     baseline_metric=metric,
+                 ),
+                 reading=_reading(label, p, baseline, ratios[p.column], probes),
+diff --git a/preflight/impact.py b/preflight/impact.py
+index 6b6a735..9872c33 100644
+--- a/preflight/impact.py
++++ b/preflight/impact.py
+@@ -22,6 +22,8 @@ from preflight.modeling import METRIC_LABELS, Evaluation, FoldData, evaluate
+ # The two gates a finding must pass to be ranked (SPEC 7.4).
+ MAX_P_VALUE = 0.05
+ MIN_ABS_DELTA = 0.005
++# The most fixes one audit will measure (SPEC 7.3).
++MAX_MEASURED = 12
+ 
+ 
+ class ScopeViolation(RuntimeError):
+@@ -36,13 +38,31 @@ def measure_findings(
+     ctx: AuditContext, findings: list[Finding], on_stage: Callable[[str], None] = lambda stage: None
+ ) -> list[Finding]:
+     """Measure every finding's fix against the one cached reference."""
++    chosen, over_budget = within_budget(findings)
+     measured = []
+-    for i, f in enumerate(findings, start=1):
+-        on_stage(f"MEASURING fix {i} of {len(findings)}")
++    for i, f in enumerate(chosen, start=1):
++        on_stage(f"MEASURING fix {i} of {len(chosen)}")
+         measured.append(replace(f, measurement=measure_fix(ctx, f.proposed_fix)))
+     if findings and ctx.reference_fits != len(ctx.split.folds):
+         raise RuntimeError(f"the reference was fit {ctx.reference_fits} times for {len(ctx.split.folds)} fold(s)")
+-    return measured
++    detail = f"Not measured: budget exhausted. An audit measures at most {MAX_MEASURED} fixes."
++    return measured + [replace(f, measurement={"status": "not_measured_budget", "detail": detail}) for f in over_budget]
++
++
++def within_budget(findings: list[Finding]) -> tuple[list[Finding], list[Finding]]:
++    """Split findings into those to measure and those over budget.
++
++    Checks take turns, each offering its findings in its own order, so that one
++    check with many findings cannot use up the whole budget.
++    """
++    turns: dict[str, int] = {}
++    order = []
++    for f in findings:
++        turns[f.check] = turns.get(f.check, 0) + 1
++        order.append(turns[f.check])
++    ranked = sorted(range(len(findings)), key=lambda i: order[i])  # stable
++    chosen = set(ranked[:MAX_MEASURED])
++    return [f for i, f in enumerate(findings) if i in chosen], [f for i, f in enumerate(findings) if i not in chosen]
+ 
+ 
+ def measure_fix(ctx: AuditContext, fix: Fix) -> dict[str, Any]:
