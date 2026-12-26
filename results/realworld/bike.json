@@ -1,0 +1,284 @@
+{
+  "ranked": [
+    {
+      "id": "dominant_feature::registered",
+      "check": "dominant_feature",
+      "severity_hint": "high",
+      "column": "registered",
+      "title": "Column alone scores R2 0.932. Is it available before prediction time?",
+      "statistic": {
+        "name": "single_feature_r2",
+        "value": 0.9316792518354078
+      },
+      "evidence": {
+        "single_feature_r2": 0.9316792518354078,
+        "baseline_r2": 0.9996649897098897,
+        "r2_ratio_to_baseline": 0.9319914785710242,
+        "gap_to_second_highest": 0.35733219319585996,
+        "rank": 1,
+        "median_column_score": 0.08401008410030864,
+        "top_split": {
+          "kind": "numeric",
+          "threshold": 200.5
+        },
+        "all_columns": [
+          {
+            "column": "registered",
+            "score": 0.9316792518354078
+          },
+          {
+            "column": "casual",
+            "score": 0.5743470586395478
+          },
+          {
+            "column": "hr",
+            "score": 0.41906950539106214
+          },
+          {
+            "column": "atemp",
+            "score": 0.19157130368597342
+          },
+          {
+            "column": "temp",
+            "score": 0.17317069097449467
+          },
+          {
+            "column": "instant",
+            "score": 0.1306477110308606
+          },
+          {
+            "column": "dteday",
+            "score": 0.12824951023356823
+          },
+          {
+            "column": "hum",
+            "score": 0.10314700036866253
+          },
+          {
+            "column": "mnth",
+            "score": 0.06487316783195474
+          },
+          {
+            "column": "season",
+            "score": 0.06136756935603038
+          },
+          {
+            "column": "yr",
+            "score": 0.05097571090334618
+          },
+          {
+            "column": "weathersit",
+            "score": 0.01867850183994446
+          },
+          {
+            "column": "windspeed",
+            "score": 0.016262777352826108
+          },
+          {
+            "column": "workingday",
+            "score": 0.0005816873116489818
+          },
+          {
+            "column": "weekday",
+            "score": -2.8055489921019472e-05
+          },
+          {
+            "column": "holiday",
+            "score": -0.0009436450907449601
+          }
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "registered"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.dominant_feature.single_feature_probe",
+        "inputs": {
+          "rows": 17379,
+          "seed": 42,
+          "rows_train": 13903,
+          "rows_test": 3476,
+          "candidate_threshold": 0.7,
+          "baseline_metric": "r2"
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": "Used alone, this column scores R2 0.932 on held-out rows. The model using every column scores 1.000 on the same rows, a ratio of 0.932. The second-highest column scores 0.574, a gap of 0.357. Is this column's value available before prediction time?",
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "r2",
+        "reference_score": 0.9996741200213753,
+        "variant_score": 0.9755775811493542,
+        "delta": -0.024096538872021234,
+        "delta_sd": 0.0010583511314919492,
+        "delta_range": [
+          -0.025275265725305696,
+          -0.02238146810465924
+        ],
+        "fold_deltas": [
+          -0.025275265725305696,
+          -0.02442818974242633,
+          -0.024295378444133653,
+          -0.02238146810465924,
+          -0.024102392343581247
+        ],
+        "p_value": 8.908312877313599e-07,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "mae": {
+            "reference_score": 1.6762520777137144,
+            "variant_score": 18.663525677733304,
+            "delta": 16.98727360001959
+          },
+          "rmse": {
+            "reference_score": 3.258627535351335,
+            "variant_score": 28.324425403732686,
+            "delta": 25.065797868381352
+          }
+        },
+        "reading": "With only this fix applied, R2 falls by 0.0241, give or take 0.0011 across 5 folds (paired t-test p = 8.91e-07). The model was relying on this column; that is only valid if its value is available before prediction time.",
+        "seconds": 0.38984680000066874
+      },
+      "causes": []
+    }
+  ],
+  "negligible": [],
+  "noise": [
+    {
+      "id": "identifier_column::instant",
+      "check": "identifier_column",
+      "severity_hint": "medium",
+      "column": "instant",
+      "title": "Column has a different value on almost every row",
+      "statistic": {
+        "name": "distinct_ratio",
+        "value": 1.0
+      },
+      "evidence": {
+        "distinct_ratio": 1.0,
+        "has_fractional_values": false,
+        "dtype": "int64",
+        "sample_values": [
+          1,
+          2,
+          3
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "instant"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.columns.identifier_stats",
+        "inputs": {
+          "rows": 17379,
+          "seed": 42,
+          "candidate_threshold": 0.99
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": null,
+      "measurement": {
+        "status": "noise",
+        "mode": "kfold_5",
+        "metric": "r2",
+        "reference_score": 0.9996741200213753,
+        "variant_score": 0.999673522510529,
+        "delta": -5.97510846400695e-07,
+        "delta_sd": 7.881603199445997e-06,
+        "delta_range": [
+          -1.0946554890978177e-05,
+          8.349165734444775e-06
+        ],
+        "fold_deltas": [
+          -3.386949353534341e-06,
+          -3.23269418767147e-06,
+          8.349165734444775e-06,
+          6.229478465735738e-06,
+          -1.0946554890978177e-05
+        ],
+        "p_value": 0.873616829818995,
+        "passes_statistical_gate": false,
+        "passes_practical_gate": false,
+        "also_reported": {
+          "mae": {
+            "reference_score": 1.6762520777137144,
+            "variant_score": 1.6705314766661221,
+            "delta": -0.005720601047592311
+          },
+          "rmse": {
+            "reference_score": 3.258627535351335,
+            "variant_score": 3.2633962500453135,
+            "delta": 0.0047687146939785485
+          }
+        },
+        "reading": "With only this fix applied, R2 falls by 0.0000, give or take 0.0000 across 5 folds (paired t-test p = 0.874). The change is not consistent enough across folds to tell apart from noise, so we cannot call it real.",
+        "seconds": 0.38793100000111735
+      },
+      "causes": []
+    }
+  ],
+  "unmeasured": [],
+  "skipped_checks": [
+    {
+      "check": "class_imbalance",
+      "reason": "task_not_applicable",
+      "detail": "This check does not apply to regression targets."
+    }
+  ],
+  "receipt": {
+    "sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
+    "rows_uploaded": 17379,
+    "rows_used": 17379,
+    "columns": 17,
+    "encoding": "utf-8",
+    "delimiter": ",",
+    "target": "cnt",
+    "task": "regression",
+    "task_overridden": false,
+    "seed": 42,
+    "split_mode": "kfold_5",
+    "folds": 5,
+    "model_fits": {
+      "reference": 5,
+      "variants": 10,
+      "total": 15
+    },
+    "notes": [],
+    "library_versions": {
+      "python": "3.12.10",
+      "joblib": "1.6.0",
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1"
+    },
+    "seconds": 1.2553522000016528
+  }
+}

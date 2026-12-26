@@ -1,0 +1,445 @@
+{
+  "ranked": [
+    {
+      "id": "dominant_feature::PageValues",
+      "check": "dominant_feature",
+      "severity_hint": "high",
+      "column": "PageValues",
+      "title": "Column alone scores AUC 0.882. Is it available before prediction time?",
+      "statistic": {
+        "name": "single_feature_auc",
+        "value": 0.881916828741731
+      },
+      "evidence": {
+        "single_feature_auc": 0.881916828741731,
+        "baseline_auc": 0.9332212969781655,
+        "auc_ratio_to_baseline": 0.9450243276674442,
+        "gap_to_second_highest": 0.18932507537277277,
+        "rank": 1,
+        "median_column_score": 0.59915846850079,
+        "top_split": {
+          "kind": "numeric",
+          "threshold": 0.7083549797534943
+        },
+        "all_columns": [
+          {
+            "column": "PageValues",
+            "score": 0.881916828741731
+          },
+          {
+            "column": "ExitRates",
+            "score": 0.6925917533689583
+          },
+          {
+            "column": "ProductRelated_Duration",
+            "score": 0.6689269057195188
+          },
+          {
+            "column": "ProductRelated",
+            "score": 0.6594403217583413
+          },
+          {
+            "column": "Administrative",
+            "score": 0.6454288537673798
+          },
+          {
+            "column": "BounceRates",
+            "score": 0.6374465781705343
+          },
+          {
+            "column": "Administrative_Duration",
+            "score": 0.6351089207374258
+          },
+          {
+            "column": "Month",
+            "score": 0.604748327322394
+          },
+          {
+            "column": "TrafficType",
+            "score": 0.59915846850079
+          },
+          {
+            "column": "Informational",
+            "score": 0.5611473026303366
+          },
+          {
+            "column": "Informational_Duration",
+            "score": 0.5588392278303341
+          },
+          {
+            "column": "OperatingSystems",
+            "score": 0.55402418222902
+          },
+          {
+            "column": "VisitorType",
+            "score": 0.5366755414565985
+          },
+          {
+            "column": "SpecialDay",
+            "score": 0.5321424749963808
+          },
+          {
+            "column": "Weekend",
+            "score": 0.5285560527955588
+          },
+          {
+            "column": "Region",
+            "score": 0.5035398452891231
+          },
+          {
+            "column": "Browser",
+            "score": 0.4937744292754773
+          }
+        ]
+      },
+      "proposed_fix": {
+        "kind": "drop_column",
+        "scope": "column",
+        "args": {
+          "column": "PageValues"
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "checks.dominant_feature.single_feature_probe",
+        "inputs": {
+          "rows": 12330,
+          "seed": 42,
+          "rows_train": 9864,
+          "rows_test": 2466,
+          "candidate_threshold": 0.8,
+          "baseline_metric": "roc_auc"
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": "Used alone, this column scores AUC 0.882 on held-out rows. The model using every column scores 0.933 on the same rows, a ratio of 0.945. The second-highest column scores 0.693, a gap of 0.189. Is this column's value available before prediction time?",
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "roc_auc",
+        "reference_score": 0.9260846562915022,
+        "variant_score": 0.7715275999846327,
+        "delta": -0.1545570563068695,
+        "delta_sd": 0.005269470112525175,
+        "delta_range": [
+          -0.15929520354533666,
+          -0.1455831516113797
+        ],
+        "fold_deltas": [
+          -0.1549034787917698,
+          -0.156951604071074,
+          -0.1560518435147874,
+          -0.1455831516113797,
+          -0.15929520354533666
+        ],
+        "p_value": 3.2378063771048254e-07,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "accuracy": {
+            "reference_score": 0.8979724249797242,
+            "variant_score": 0.8416058394160585,
+            "delta": -0.056366585563665694
+          },
+          "macro_f1": {
+            "reference_score": 0.7907639893976318,
+            "variant_score": 0.5631137273455299,
+            "delta": -0.22765026205210193
+          }
+        },
+        "reading": "With only this fix applied, ROC-AUC falls by 0.1546, give or take 0.0053 across 5 folds (paired t-test p = 3.24e-07). The model was relying on this column; that is only valid if its value is available before prediction time.",
+        "seconds": 0.3360161999989941
+      },
+      "causes": []
+    },
+    {
+      "id": "class_imbalance",
+      "check": "class_imbalance",
+      "severity_hint": "medium",
+      "column": null,
+      "title": "Classes are heavily imbalanced",
+      "statistic": {
+        "name": "imbalance_ratio",
+        "value": 0.18307426597582038
+      },
+      "evidence": {
+        "imbalance_ratio": 0.18307426597582038,
+        "classes": [
+          {
+            "label": "False",
+            "count": 10422,
+            "share": 0.8452554744525548
+          },
+          {
+            "label": "True",
+            "count": 1908,
+            "share": 0.15474452554744525
+          }
+        ],
+        "majority_only_accuracy": 0.8452554744525548,
+        "baseline_accuracy": 0.8979724249797242,
+        "baseline_per_class_recall": {
+          "False": 0.9545191179110455,
+          "True": 0.5890863118549972
+        },
+        "triggers": [
+          "low_imbalance_ratio"
+        ]
+      },
+      "proposed_fix": {
+        "kind": "class_weight",
+        "scope": "model_param",
+        "args": {
+          "class_weight": "balanced"
+        },
+        "metric": "macro_f1"
+      },
+      "provenance": {
+        "function": "checks.imbalance.class_balance",
+        "inputs": {
+          "rows": 12330,
+          "seed": 42,
+          "baseline_mode": "kfold_5",
+          "ratio_threshold": 0.2,
+          "accuracy_margin": 0.02
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": null,
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "macro_f1",
+        "reference_score": 0.7907639893976318,
+        "variant_score": 0.8021563945326726,
+        "delta": 0.011392405135040718,
+        "delta_sd": 0.008130808185451097,
+        "delta_range": [
+          -0.0008704759029921627,
+          0.020883954980064567
+        ],
+        "fold_deltas": [
+          0.014490411559547445,
+          0.020883954980064567,
+          -0.0008704759029921627,
+          0.01390501548414036,
+          0.008553119554443378
+        ],
+        "p_value": 0.03508205777154102,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "roc_auc": {
+            "reference_score": 0.9260846562915022,
+            "variant_score": 0.925972510106227,
+            "delta": -0.00011214618527510822
+          },
+          "accuracy": {
+            "reference_score": 0.8979724249797242,
+            "variant_score": 0.8872668288726683,
+            "delta": -0.010705596107055904
+          }
+        },
+        "reading": "With only this fix applied, macro-F1 rises by 0.0114, give or take 0.0081 across 5 folds (paired t-test p = 0.0351).",
+        "seconds": 0.3348370999992767
+      },
+      "causes": []
+    }
+  ],
+  "negligible": [],
+  "noise": [
+    {
+      "id": "duplicate_rows+train_test_contamination",
+      "check": "duplicate_rows+train_test_contamination",
+      "severity_hint": "high",
+      "column": null,
+      "title": "The same rows have two problems: some rows are exact copies of other rows; some test rows also appear in the training data",
+      "statistic": {
+        "name": "duplicate_fraction",
+        "value": 0.01013787510137875
+      },
+      "evidence": {
+        "duplicate_rows": {
+          "duplicate_count": 125,
+          "duplicate_fraction": 0.01013787510137875,
+          "largest_group_size": 14,
+          "conflicting_target_rows": 0
+        },
+        "train_test_contamination": {
+          "contaminated_test_rows": 175,
+          "contaminated_test_fraction": 0.014193025141930252,
+          "held_out_rows": 12330,
+          "contaminated_rows_by_fold": [
+            34,
+            26,
+            37,
+            41,
+            37
+          ],
+          "example_rows": [
+            85,
+            132,
+            158
+          ]
+        }
+      },
+      "proposed_fix": {
+        "kind": "combined",
+        "scope": "row_removal",
+        "args": {
+          "fixes": [
+            {
+              "kind": "dedupe",
+              "scope": "row_removal",
+              "args": {
+                "key": "all_columns",
+                "keep": "first"
+              },
+              "metric": null
+            },
+            {
+              "kind": "drop_contaminated_training_rows",
+              "scope": "row_removal",
+              "args": {
+                "key": "features"
+              },
+              "metric": null
+            }
+          ]
+        },
+        "metric": null
+      },
+      "provenance": {
+        "function": "merging.merge_same_rows",
+        "inputs": {
+          "rows": [
+            201,
+            175
+          ],
+          "shared": 175
+        },
+        "sources": [
+          {
+            "function": "checks.duplicates.duplicate_stats",
+            "inputs": {
+              "rows": 12330,
+              "seed": 42
+            },
+            "library_versions": {
+              "joblib": "1.6.0",
+              "lightgbm": "4.7.0",
+              "numpy": "2.5.5",
+              "pandas": "3.1.2",
+              "scikit-learn": "1.10.0",
+              "scipy": "1.18.1"
+            }
+          },
+          {
+            "function": "checks.contamination.split_overlap",
+            "inputs": {
+              "rows": 12330,
+              "seed": 42,
+              "folds": 5
+            },
+            "library_versions": {
+              "joblib": "1.6.0",
+              "lightgbm": "4.7.0",
+              "numpy": "2.5.5",
+              "pandas": "3.1.2",
+              "scikit-learn": "1.10.0",
+              "scipy": "1.18.1"
+            }
+          }
+        ]
+      },
+      "reading": null,
+      "measurement": {
+        "status": "noise",
+        "mode": "kfold_5",
+        "metric": "roc_auc",
+        "reference_score": 0.9260846562915022,
+        "variant_score": 0.9256779114136082,
+        "delta": -0.00040674487789402745,
+        "delta_sd": 0.0029558980267609903,
+        "delta_range": [
+          -0.0033903287073789867,
+          0.004093768528102282
+        ],
+        "fold_deltas": [
+          0.00022407271033575427,
+          -0.00023791990030030963,
+          -0.002723317020228877,
+          0.004093768528102282,
+          -0.0033903287073789867
+        ],
+        "p_value": 0.773671604869338,
+        "passes_statistical_gate": false,
+        "passes_practical_gate": false,
+        "also_reported": {
+          "accuracy": {
+            "reference_score": 0.8979724249797242,
+            "variant_score": 0.8974047039740469,
+            "delta": -0.0005677210056772575
+          },
+          "macro_f1": {
+            "reference_score": 0.7907639893976318,
+            "variant_score": 0.788761997126631,
+            "delta": -0.002001992271000841
+          }
+        },
+        "reading": "With only this fix applied, ROC-AUC falls by 0.0004, give or take 0.0030 across 5 folds (paired t-test p = 0.774). The change is not consistent enough across folds to tell apart from noise, so we cannot call it real.",
+        "seconds": 0.3764210000008461
+      },
+      "causes": [
+        "duplicate_rows",
+        "train_test_contamination"
+      ]
+    }
+  ],
+  "unmeasured": [],
+  "skipped_checks": [],
+  "receipt": {
+    "sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9",
+    "rows_uploaded": 12330,
+    "rows_used": 12330,
+    "columns": 18,
+    "encoding": "utf-8",
+    "delimiter": ",",
+    "target": "Revenue",
+    "task": "binary",
+    "task_overridden": false,
+    "seed": 42,
+    "split_mode": "kfold_5",
+    "folds": 5,
+    "model_fits": {
+      "reference": 5,
+      "variants": 15,
+      "total": 20
+    },
+    "notes": [],
+    "library_versions": {
+      "python": "3.12.10",
+      "joblib": "1.6.0",
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1"
+    },
+    "seconds": 1.5661378000004333
+  }
+}

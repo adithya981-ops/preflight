@@ -1,0 +1,146 @@
+{
+  "bank::duration": {
+    "status": "measured",
+    "mode": "kfold_5",
+    "metric": "roc_auc",
+    "reference_score": 0.9036953067765567,
+    "variant_score": 0.7207733974358975,
+    "delta": -0.18292190934065927,
+    "delta_sd": 0.011558718402083182,
+    "delta_range": [
+      -0.19381009615384615,
+      -0.1668571428571427
+    ],
+    "fold_deltas": [
+      -0.1668571428571427,
+      -0.18640624999999988,
+      -0.17527644230769235,
+      -0.19381009615384615,
+      -0.19225961538461533
+    ],
+    "p_value": 3.806084975221788e-06,
+    "passes_statistical_gate": true,
+    "passes_practical_gate": true,
+    "also_reported": {
+      "accuracy": {
+        "reference_score": 0.896040189703222,
+        "variant_score": 0.8845384540165255,
+        "delta": -0.011501735686696435
+      },
+      "macro_f1": {
+        "reference_score": 0.6928789962332829,
+        "variant_score": 0.5956818605783216,
+        "delta": -0.09719713565496124
+      }
+    },
+    "reading": "With only this fix applied, ROC-AUC falls by 0.1829, give or take 0.0116 across 5 folds (paired t-test p = 3.81e-06). The model was relying on this column; that is only valid if its value is available before prediction time."
+  },
+  "students::Curricular units 2nd sem (approved)": {
+    "status": "measured",
+    "mode": "kfold_5",
+    "metric": "macro_f1",
+    "reference_score": 0.7034247455062262,
+    "variant_score": 0.6900006934672792,
+    "delta": -0.013424052038947032,
+    "delta_sd": 0.005569376902098114,
+    "delta_range": [
+      -0.021027046385171277,
+      -0.008747622825572843
+    ],
+    "fold_deltas": [
+      -0.0104756429543853,
+      -0.021027046385171277,
+      -0.008747622825572843,
+      -0.017660134862926835,
+      -0.009209813166678904
+    ],
+    "p_value": 0.005731533143648839,
+    "passes_statistical_gate": true,
+    "passes_practical_gate": true,
+    "also_reported": {
+      "macro_auc": {
+        "reference_score": 0.8906314201861804,
+        "variant_score": 0.8813675659311917,
+        "delta": -0.009263854254988657
+      },
+      "accuracy": {
+        "reference_score": 0.7750880691259555,
+        "variant_score": 0.7640123220083339,
+        "delta": -0.011075747117621604
+      }
+    },
+    "reading": "With only this fix applied, macro-F1 falls by 0.0134, give or take 0.0056 across 5 folds (paired t-test p = 0.00573). The model was relying on this column; that is only valid if its value is available before prediction time."
+  },
+  "students::Curricular units 1st sem (approved)": {
+    "status": "measured",
+    "mode": "kfold_5",
+    "metric": "macro_f1",
+    "reference_score": 0.7034247455062262,
+    "variant_score": 0.69548229809891,
+    "delta": -0.007942447407316111,
+    "delta_sd": 0.006010137455841176,
+    "delta_range": [
+      -0.01636748990232384,
+      -0.00027638032397081513
+    ],
+    "fold_deltas": [
+      -0.01055640090312382,
+      -0.0052033657872487815,
+      -0.0073086001199133,
+      -0.01636748990232384,
+      -0.00027638032397081513
+    ],
+    "p_value": 0.04176201319281479,
+    "passes_statistical_gate": true,
+    "passes_practical_gate": true,
+    "also_reported": {
+      "macro_auc": {
+        "reference_score": 0.8906314201861804,
+        "variant_score": 0.8852044008716575,
+        "delta": -0.00542701931452283
+      },
+      "accuracy": {
+        "reference_score": 0.7750880691259555,
+        "variant_score": 0.7667252089884193,
+        "delta": -0.008362860137536177
+      }
+    },
+    "reading": "With only this fix applied, macro-F1 falls by 0.0079, give or take 0.0060 across 5 folds (paired t-test p = 0.0418). The model was relying on this column; that is only valid if its value is available before prediction time."
+  },
+  "bike::casual": {
+    "status": "negligible",
+    "mode": "kfold_5",
+    "metric": "r2",
+    "reference_score": 0.9996741200213753,
+    "variant_score": 0.9954993866722306,
+    "delta": -0.004174733349144755,
+    "delta_sd": 0.00027282205911995685,
+    "delta_range": [
+      -0.00447144564893831,
+      -0.0038379570119240203
+    ],
+    "fold_deltas": [
+      -0.00429831438062489,
+      -0.004329839270081126,
+      -0.00447144564893831,
+      -0.0038379570119240203,
+      -0.0039361104341554265
+    ],
+    "p_value": 4.352564782730868e-06,
+    "passes_statistical_gate": true,
+    "passes_practical_gate": false,
+    "also_reported": {
+      "mae": {
+        "reference_score": 1.6762520777137144,
+        "variant_score": 7.644035364691791,
+        "delta": 5.967783286978077
+      },
+      "rmse": {
+        "reference_score": 3.258627535351335,
+        "variant_score": 12.156491696860826,
+        "delta": 8.89786416150949
+      }
+    },
+    "reading": "With only this fix applied, R2 falls by 0.0042, give or take 0.0003 across 5 folds (paired t-test p = 4.35e-06). The change is consistent across folds, but it is smaller than 0.005, too small to matter in practice."
+  }
+}

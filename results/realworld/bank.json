@@ -1,0 +1,139 @@
+{
+  "ranked": [
+    {
+      "id": "class_imbalance",
+      "check": "class_imbalance",
+      "severity_hint": "medium",
+      "column": null,
+      "title": "Classes are heavily imbalanced",
+      "statistic": {
+        "name": "imbalance_ratio",
+        "value": 0.13025
+      },
+      "evidence": {
+        "imbalance_ratio": 0.13025,
+        "classes": [
+          {
+            "label": "no",
+            "count": 4000,
+            "share": 0.8847600088476001
+          },
+          {
+            "label": "yes",
+            "count": 521,
+            "share": 0.11523999115239991
+          }
+        ],
+        "majority_only_accuracy": 0.8847600088476001,
+        "baseline_accuracy": 0.896040189703222,
+        "baseline_per_class_recall": {
+          "no": 0.9657499999999999,
+          "yes": 0.3608791208791209
+        },
+        "triggers": [
+          "low_imbalance_ratio",
+          "baseline_no_better_than_majority"
+        ]
+      },
+      "proposed_fix": {
+        "kind": "class_weight",
+        "scope": "model_param",
+        "args": {
+          "class_weight": "balanced"
+        },
+        "metric": "macro_f1"
+      },
+      "provenance": {
+        "function": "checks.imbalance.class_balance",
+        "inputs": {
+          "rows": 4521,
+          "seed": 42,
+          "baseline_mode": "kfold_5",
+          "ratio_threshold": 0.2,
+          "accuracy_margin": 0.02
+        },
+        "library_versions": {
+          "joblib": "1.6.0",
+          "lightgbm": "4.7.0",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "scikit-learn": "1.10.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "reading": null,
+      "measurement": {
+        "status": "measured",
+        "mode": "kfold_5",
+        "metric": "macro_f1",
+        "reference_score": 0.6928789962332829,
+        "variant_score": 0.7282326435770606,
+        "delta": 0.03535364734377775,
+        "delta_sd": 0.02361518612310568,
+        "delta_range": [
+          0.0127414652915665,
+          0.06934975644765995
+        ],
+        "fold_deltas": [
+          0.032023618596108916,
+          0.04745338602196025,
+          0.0127414652915665,
+          0.06934975644765995,
+          0.01520001036159313
+        ],
+        "p_value": 0.028633812544791467,
+        "passes_statistical_gate": true,
+        "passes_practical_gate": true,
+        "also_reported": {
+          "roc_auc": {
+            "reference_score": 0.9036953067765567,
+            "variant_score": 0.9022264423076922,
+            "delta": -0.001468864468864517
+          },
+          "accuracy": {
+            "reference_score": 0.896040189703222,
+            "variant_score": 0.8867515767858016,
+            "delta": -0.009288612917420336
+          }
+        },
+        "reading": "With only this fix applied, macro-F1 rises by 0.0354, give or take 0.0236 across 5 folds (paired t-test p = 0.0286).",
+        "seconds": 0.2774478999999701
+      },
+      "causes": []
+    }
+  ],
+  "negligible": [],
+  "noise": [],
+  "unmeasured": [],
+  "skipped_checks": [],
+  "receipt": {
+    "sha256": "dc8d576e9bda0f41ee891251bd84bab9a39ce576cba715aac08adc2374a01fde",
+    "rows_uploaded": 4521,
+    "rows_used": 4521,
+    "columns": 17,
+    "encoding": "utf-8",
+    "delimiter": ";",
+    "target": "y",
+    "task": "binary",
+    "task_overridden": false,
+    "seed": 42,
+    "split_mode": "kfold_5",
+    "folds": 5,
+    "model_fits": {
+      "reference": 5,
+      "variants": 5,
+      "total": 10
+    },
+    "notes": [],
+    "library_versions": {
+      "python": "3.12.10",
+      "joblib": "1.6.0",
+      "lightgbm": "4.7.0",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1"
+    },
+    "seconds": 0.810866800002259
+  }
+}
