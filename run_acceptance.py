@@ -116,9 +116,9 @@ def _duplicates(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
 
 
 def _contamination(df: pd.DataFrame, rng: np.random.Generator) -> Fault:
-    fold = build_context(load_csv_bytes(_csv(df)), "y").split.check_fold
-    out, truth = inj.inject_contamination(df, rng, fold.train, fold.test)
-    return out, {"test_rows": len(truth["test_rows"])}, "train_test_contamination"
+    folds = build_context(load_csv_bytes(_csv(df)), "y").split.folds
+    out, truth = inj.inject_contamination(df, rng, folds)
+    return out, {"per_fold": truth["per_fold"], "test_rows": len(truth["test_rows"])}, "train_test_contamination"
 
 
 def _imbalance(df: pd.DataFrame, rng: np.random.Generator) -> Fault:

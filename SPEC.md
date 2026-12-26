@@ -134,9 +134,9 @@ Each check implements a common interface (§11.2). For each: what it computes, w
 
 ### 6.3 Train/test contamination
 
-- **Computes:** hash every row of the feature matrix (stable string representation, column order fixed). Intersect training hashes with test hashes.
-- **Candidate when:** any test row's hash appears in training.
-- **Evidence:** count and percentage of test rows that are duplicated from training, plus three example row indices.
+- **Computes:** hash every row of the feature matrix (stable string representation, column order fixed). In every fold, intersect the training hashes with the held-out hashes. Under 5-fold every row is held out once, so the whole dataset is covered; under the single split there is one intersection.
+- **Candidate when:** any held-out row's hash appears in the training part of the same fold.
+- **Evidence:** count and percentage of held-out rows that also appear in training, the count in each fold, and three example row indices.
 - **Fix:** in each fold, remove from the training part every row whose features exactly match a held-out row. The split stays locked and no held-out row is touched, so the delta is paired with the same reference as every other fix.
 
 ### 6.4 Duplicate rows

@@ -109,8 +109,7 @@ def test_every_fix_is_scored_on_the_untouched_held_out_rows(monkeypatch):
     original = modeling.accuracy_score
     monkeypatch.setattr(modeling, "accuracy_score", lambda y, p: scored.append(y.tobytes()) or original(y, p))
     df = clean()
-    fold = context(df).split.check_fold
-    df, _ = inject_contamination(df, np.random.default_rng(1), fold.train, fold.test)
+    df, _ = inject_contamination(df, np.random.default_rng(1), context(df).split.folds)
     df = df.assign(k=1)
     df.loc[1] = df.loc[0]
     ctx = context(df)

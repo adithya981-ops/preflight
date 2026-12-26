@@ -15,15 +15,19 @@ EXAMPLE_ROWS = 3
 
 
 def split_overlap(ctx: AuditContext) -> dict[str, Any]:
-    """Count held-out rows whose features are identical to a training row's."""
-    fold = ctx.split.check_fold
+    """Count held-out rows whose features match a training row, over every fold."""
     hashes = row_hashes(ctx.X)
-    shared = fold.test[np.isin(hashes[fold.test], hashes[fold.train])]
+    folds = ctx.split.folds
+    shared = [f.test[np.isin(hashes[f.test], hashes[f.train])] for f in folds]
+    rows = np.sort(np.concatenate(shared))
+    held_out = sum(len(f.test) for f in folds)
     return {
-        "contaminated_test_rows": len(shared),
-        "contaminated_test_fraction": len(shared) / len(fold.test),
+        "contaminated_test_rows": len(rows),
+        "contaminated_test_fraction": len(rows) / held_out,
+        "held_out_rows": held_out,
+        "contaminated_rows_by_fold": [len(s) for s in shared],
         # 0-based data-row positions in the uploaded file.
-        "example_rows": [int(i) for i in ctx.df.index[shared[:EXAMPLE_ROWS]]],
+        "example_rows": [int(i) for i in ctx.df.index[rows[:EXAMPLE_ROWS]]],
     }
 
 
@@ -35,7 +39,6 @@ class TrainTestContamination(Check):
         overlap = split_overlap(ctx)
         if overlap["contaminated_test_rows"] == 0:
             return []
-        fold = ctx.split.check_fold
         return [
             Finding(
                 id=self.name,
@@ -48,8 +51,6 @@ class TrainTestContamination(Check):
                 # Keyed on features, like the detection, so the fix removes all of it
                 # without moving the split or touching a held-out row.
                 proposed_fix=Fix("drop_contaminated_training_rows", "row_removal", {"key": "features"}),
-                provenance=make_provenance(
-                    "checks.contamination.split_overlap", ctx, rows_train=len(fold.train), rows_test=len(fold.test)
-                ),
+                provenance=make_provenance("checks.contamination.split_overlap", ctx, folds=len(ctx.split.folds)),
             )
         ]

@@ -6,10 +6,13 @@ corrupted copy plus a dict saying exactly what it did.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from preflight.splitting import Fold
 
 Injected = tuple[pd.DataFrame, dict[str, Any]]
 
@@ -44,19 +47,27 @@ def inject_duplicates(df: pd.DataFrame, rng: np.random.Generator) -> Injected:
     return out.reset_index(drop=True), {"count": count, "largest_group": int(np.bincount(picked).max()) + 1}
 
 
-def inject_contamination(df: pd.DataFrame, rng: np.random.Generator, train: np.ndarray, test: np.ndarray) -> Injected:
-    """Overwrite training rows' features with those of held-out rows.
+def inject_contamination(df: pd.DataFrame, rng: np.random.Generator, folds: Sequence[Fold]) -> Injected:
+    """Copy held-out rows' features over training rows, in every fold.
 
-    The target and row count are unchanged, so the split stays the same and
-    the contaminated held-out rows are known exactly.
+    Each copy sits in a different fold from its source, so with several folds
+    both rows are contaminated: each is held out while the other is trained on.
+    The target and row count are unchanged, so the split stays the same.
     """
-    count = int(rng.integers(1, len(test) // 2))
-    source = rng.choice(test, count, replace=False)
-    destination = rng.choice(train, count, replace=False)
+    smallest = min(len(f.test) for f in folds)
+    count = int(rng.integers(1, max(2, smallest // 4)))
+    held_out = [rng.permutation(f.test) for f in folds]
+    sources = np.concatenate([rows[:count] for rows in held_out])
+    if len(folds) == 1:
+        destinations = rng.choice(folds[0].train, count, replace=False)
+        contaminated = sources
+    else:
+        destinations = np.concatenate([held_out[(i + 1) % len(folds)][count : 2 * count] for i in range(len(folds))])
+        contaminated = np.concatenate([sources, destinations])
     features = [c for c in df.columns if c != "y"]
     out = df.copy()
-    out.loc[destination, features] = df.loc[source, features].to_numpy()
-    return out, {"test_rows": sorted(int(i) for i in source)}
+    out.loc[destinations, features] = df.loc[sources, features].to_numpy()
+    return out, {"per_fold": count, "test_rows": sorted(int(i) for i in contaminated)}
 
 
 def inject_imbalance(df: pd.DataFrame, rng: np.random.Generator) -> Injected:
