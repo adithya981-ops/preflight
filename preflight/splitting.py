@@ -21,7 +21,7 @@ SEED = 42
 N_FOLDS = 5
 TEST_SIZE = 0.25
 # The single split applies above this row count. Measured: SPEC 7.4 has the timings.
-KFOLD_MAX_ROWS = 250_000
+KFOLD_MAX_ROWS = 200_000
 
 
 @dataclass(frozen=True)

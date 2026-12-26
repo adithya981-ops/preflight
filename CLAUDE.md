@@ -20,7 +20,7 @@ One laptop, 24 hours. Build only:
   train/test contamination (6.3), class imbalance (6.6), identifier and
   constant columns (6.7, 6.8).
 - **Impact engine:** paired 5-fold with the two ranking gates (7.4), single-split
-  fallback above 250,000 rows.
+  fallback above 200,000 rows.
 - **UI:** Streamlit, upload → report, JSON download, fault-injection button.
 - **Tests:** fault injectors and the acceptance suite (13.1, 13.2).
 

@@ -227,7 +227,6 @@ Ranking uses the primary metric. The others are shown so a judge can see that a 
 
 - Hard cap: 12 measured candidates per audit, plus the reference and one combined run. Under 5-fold resampling (§7.4) that is 70 model fits; under the single-split fallback it is 14.
 - Candidate ordering for the budget: dominant-feature checks, contamination, duplicates, imbalance, missingness, identifiers, constants. Anything past 12 is reported as detected but unmeasured, explicitly labelled "not measured — budget exhausted". Never silently dropped.
-- Rows > 200,000: fit on a stratified sample of 200,000 and record the sampling in the receipt and beside every delta.
 - Columns > 500: the dominant-feature probe runs on all columns but the budget still caps retrains.
 - Per-fit timeout of 30 seconds. On timeout, the finding is marked "measurement timed out" with the elapsed time. It is never given an invented number.
 
@@ -239,8 +238,8 @@ A single train/test split produces a real number that is nonetheless unreliable.
 
 | Rows after cleaning | Mode | Folds | Reported |
 |---|---|---|---|
-| Up to 250,000 | Repeated stratified K-fold | 5 | mean delta, plus the spread across folds |
-| Above 250,000 | Single locked split | 1 | delta alone, marked "single split, no spread" |
+| Up to 200,000 | Repeated stratified K-fold | 5 | mean delta, plus the spread across folds |
+| Above 200,000 | Single locked split | 1 | delta alone, marked "single split, no spread" |
 
 The mode and the measured row count both go in the receipt. There is no manual override, so no report can be made to look more certain than its data allows.
 
@@ -273,7 +272,7 @@ Noise and negligible findings are each displayed in their own section, with thei
 
 **Determinism and parallelism.** LightGBM runs with `deterministic=True`, `force_row_wise=True`, `num_threads=1`, `random_state=42`. Folds run in parallel through joblib with `n_jobs=-1`. A test runs the same audit twice and asserts identical `fold_deltas`.
 
-**Cost.** Five folds multiply model fits by five. The cutoff is the largest round row count whose full audit stays under 75 seconds in 5-fold mode. Measured on 26 December 2026 on one of the team's laptops (16 logical CPUs):
+**Cost.** Five folds multiply model fits by five. The target is a full audit under 75 seconds in 5-fold mode. 250,000 rows met it by only about 2 seconds, so the cutoff is set at 200,000 to leave a margin. Measured on 26 December 2026 on one of the team's laptops (16 logical CPUs):
 
 | Rows | Full audit, 5-fold |
 |---|---|
@@ -548,7 +547,7 @@ Three people. Hours are from the event start.
 3. **Why existing tools are not enough.** Deepchecks, Great Expectations, ydata-profiling and Cleanlab detect and describe. None of them tells you, on your dataset, which issue is costing you how much. Name them. A judge who knows the field will respect the acknowledgment far more than a claim of novelty.
 4. **The mechanism, in one sentence.** We fix one thing, retrain, and measure the difference.
 5. **The live proof.** Fault injection on the judge's data.
-6. **The statistics, volunteered.** Up to 250,000 rows every delta is a paired 5-fold mean with its spread, and a finding is ranked only if a paired t-test gives p < 0.05 and the change is at least 0.005. Everything else is shown separately as noise or negligible. Then the remaining limitation: one model family, so direction and magnitude rather than a guarantee. Volunteering both closes the obvious attack.
+6. **The statistics, volunteered.** Up to 200,000 rows every delta is a paired 5-fold mean with its spread, and a finding is ranked only if a paired t-test gives p < 0.05 and the change is at least 0.005. Everything else is shown separately as noise or negligible. Then the remaining limitation: one model family, so direction and magnitude rather than a guarantee. Volunteering both closes the obvious attack.
 7. **Where it goes.** Repeated splits with confidence intervals, CI integration that fails a pull request when a dataset regresses, support for more than one table.
 
 ---
@@ -582,7 +581,7 @@ PreFlight's claim is narrow and specific: ranking data defects by measured accur
 
 ## 19. Future work, if this continues past the hackathon
 
-- Bootstrap confidence intervals in place of the fold spread, and fold-based resampling above 250,000 rows using subsampled folds.
+- Bootstrap confidence intervals in place of the fold spread, and fold-based resampling above 200,000 rows using subsampled folds.
 - A CI mode: `preflight check data.csv --target y --fail-under` that exits non-zero when a dataset regresses, so this runs on every pull request.
 - Dominant features across joined tables.
 - Model-family sensitivity: run the impact loop with two model families and report where they disagree, which is itself a useful signal.

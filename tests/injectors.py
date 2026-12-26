@@ -60,10 +60,12 @@ def inject_contamination(df: pd.DataFrame, rng: np.random.Generator, train: np.n
 
 
 def inject_imbalance(df: pd.DataFrame, rng: np.random.Generator) -> Injected:
-    """Downsample class 1 to a random small fraction of class 0."""
-    majority, minority = df[df["y"] == 0], df[df["y"] == 1]
-    keep = int(len(majority) * rng.uniform(0.03, 0.15))
-    out = pd.concat([majority, minority.head(keep)]).sample(frac=1, random_state=int(rng.integers(1 << 31)))
+    """Downsample class 1 to a random small fraction of the largest other class."""
+    rest, minority = df[df["y"] != 1], df[df["y"] == 1]
+    majority = rest[rest["y"] == rest["y"].mode()[0]]
+    # A class of one row would be dropped on load, taking the fault with it.
+    keep = max(2, int(len(majority) * rng.uniform(0.03, 0.15)))
+    out = pd.concat([rest, minority.head(keep)]).sample(frac=1, random_state=int(rng.integers(1 << 31)))
     return out.reset_index(drop=True), {"ratio": keep / len(majority), "minority": keep, "majority": len(majority)}
 
 

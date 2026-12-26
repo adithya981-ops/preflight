@@ -19,6 +19,13 @@ def test_injected_imbalance_is_measured_exactly(seed):
     assert finding.proposed_fix.args == {"class_weight": "balanced"}
 
 
+def test_injected_imbalance_in_multiclass_keeps_every_class():
+    df, truth = inject_imbalance(clean("multiclass"), np.random.default_rng(0))
+    (finding,) = found(df, CHECK)
+    assert len(finding.evidence["classes"]) == 3
+    assert finding.statistic["value"] == truth["ratio"] < 0.2
+
+
 @pytest.mark.parametrize("task", ["binary", "multiclass"])
 def test_balanced_learnable_data_has_no_finding(task):
     assert found(clean(task), CHECK) == []
