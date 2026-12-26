@@ -1,0 +1,13 @@
+# PreFlight dependencies — Python 3.12
+# Install, then immediately freeze exact versions:
+#   python -m pip install -r requirements.txt
+#   python -m pip freeze > requirements.lock.txt
+# Use the lock file for the rest of the event. Do not upgrade anything mid-build.
+
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.5
+lightgbm>=4.5
+scipy>=1.13
+streamlit>=1.38
+pytest>=8.0
