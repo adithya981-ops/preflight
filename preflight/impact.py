@@ -5,6 +5,7 @@ It iterates over findings and knows nothing about the checks that made them.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -31,9 +32,14 @@ class NothingLeftToTrain(ValueError):
     """A fix removed every training row, or left only one class to learn."""
 
 
-def measure_findings(ctx: AuditContext, findings: list[Finding]) -> list[Finding]:
+def measure_findings(
+    ctx: AuditContext, findings: list[Finding], on_stage: Callable[[str], None] = lambda stage: None
+) -> list[Finding]:
     """Measure every finding's fix against the one cached reference."""
-    measured = [replace(f, measurement=measure_fix(ctx, f.proposed_fix)) for f in findings]
+    measured = []
+    for i, f in enumerate(findings, start=1):
+        on_stage(f"MEASURING fix {i} of {len(findings)}")
+        measured.append(replace(f, measurement=measure_fix(ctx, f.proposed_fix)))
     if findings and ctx.reference_fits != len(ctx.split.folds):
         raise RuntimeError(f"the reference was fit {ctx.reference_fits} times for {len(ctx.split.folds)} fold(s)")
     return measured

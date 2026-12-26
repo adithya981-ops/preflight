@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,11 +37,20 @@ class AuditReport:
         }
 
 
-def run_audit(raw: bytes, target: str, task: Task | None = None) -> AuditReport:
-    """Audit one CSV. Raises DatasetRejected if it fails the input contract."""
+def run_audit(
+    raw: bytes, target: str, task: Task | None = None, on_stage: Callable[[str], None] = lambda stage: None
+) -> AuditReport:
+    """Audit one CSV. Raises DatasetRejected if it fails the input contract.
+
+    `on_stage` is called with a stage's name as that stage starts.
+    """
     start = time.perf_counter()
-    ctx = build_context(load_csv_bytes(raw), target, task)
+    on_stage("PROFILING")
+    ctx = build_context(load_csv_bytes(raw), target, task, on_stage)
+    # Some checks read the reference, so train it first: each stage's time is then its own.
+    on_stage("REFERENCE MODEL")
+    ctx.reference
+    on_stage("CHECKS")
     detected = run_checks(ctx)
-    ctx.reference  # the receipt reports a reference even when nothing was found
-    ranking = rank_findings(measure_findings(ctx, merge_same_rows(detected.findings)))
+    ranking = rank_findings(measure_findings(ctx, merge_same_rows(detected.findings), on_stage))
     return AuditReport(ranking, detected.skipped, build_receipt(ctx, time.perf_counter() - start))

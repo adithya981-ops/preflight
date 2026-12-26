@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -63,7 +64,9 @@ class AuditContext:
         return result
 
 
-def build_context(loaded: LoadedCsv, target: str, task: Task | None = None) -> AuditContext:
+def build_context(
+    loaded: LoadedCsv, target: str, task: Task | None = None, on_stage: Callable[[str], None] = lambda stage: None
+) -> AuditContext:
     """Run load validation, profiling, task inference and the split.
 
     Raises DatasetRejected if the data fails the input contract (SPEC 4.3).
@@ -100,6 +103,7 @@ def build_context(loaded: LoadedCsv, target: str, task: Task | None = None) -> A
             notes.append("Two classes remain after dropping rare classes; the task is now binary.")
     _require_rows(len(usable), "After dropping unusable rows, the data")
 
+    on_stage("SPLITTING")
     split = make_split(usable[target], final_task)
     if final_task != "regression" and split.mode == "kfold_5":
         counts = usable[target].value_counts()
