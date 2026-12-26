@@ -1,0 +1,2 @@
+# Keep demo data byte-identical everywhere: the receipt shows its SHA-256.
+datasets/*.csv -text
